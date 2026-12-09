@@ -473,14 +473,7 @@ describe('authentication API', () => {
     expect(setCookie).toContain('SameSite=Strict')
     expect(setCookie).toContain('Path=/')
     expect(setCookie).not.toContain('Domain=')
-    const expires = /Expires=([^;]+)/.exec(setCookie)?.[1]
-    expect(expires).toBeDefined()
-    expect(new Date(expires!).getTime() - Date.now()).toBeGreaterThan(
-      7.9 * 60 * 60 * 1_000,
-    )
-    expect(new Date(expires!).getTime() - Date.now()).toBeLessThanOrEqual(
-      8 * 60 * 60 * 1_000,
-    )
+    expect(setCookie).toMatch(/; Max-Age=28800(?:;|$)/i)
 
     const session = await fetch(`${adminBaseUrl}/api/auth/session`, {
       headers: { cookie },
