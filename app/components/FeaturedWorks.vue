@@ -205,18 +205,20 @@ onBeforeUnmount(() => {
         :data-work-slug="activeWork.work.slug"
         :aria-label="t('count.viewWork', { name: activeWork.work.characterName })"
       >
-        <Transition :name="mediaTransitionName">
-          <span :key="activeWork.work.slug" class="featured-works__media-surface">
-            <ResponsivePicture
-              :sources="activeWork.card.sources"
-              :style="{ '--featured-fit': activeWork.card.fit ?? 'cover' }"
-              :alt="activeWork.card.alt"
-              loading="eager"
-              fetchpriority="high"
-              sizes="(min-width: 1200px) 400px, (min-width: 768px) 352px, 72vw"
-            />
-          </span>
-        </Transition>
+        <span class="featured-works__media-frame">
+          <Transition :name="mediaTransitionName">
+            <span :key="activeWork.work.slug" class="featured-works__media-surface">
+              <ResponsivePicture
+                :sources="activeWork.card.sources"
+                :style="{ '--featured-fit': activeWork.card.fit ?? 'cover' }"
+                :alt="activeWork.card.alt"
+                loading="eager"
+                fetchpriority="high"
+                sizes="(min-width: 1200px) 400px, (min-width: 768px) 352px, 72vw"
+              />
+            </span>
+          </Transition>
+        </span>
       </NuxtLink>
 
       <div class="featured-works__info">
@@ -394,13 +396,27 @@ onBeforeUnmount(() => {
   box-shadow: var(--public-media-shadow-medium);
 }
 
+.featured-works__media-frame {
+  display: grid;
+  overflow: clip;
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep the outgoing photo under the incoming one until it fills the frame. */
+  .featured-works__media-surface.public-media-next-leave-active,
+  .featured-works__media-surface.public-media-prev-leave-active {
+    transform: none;
+    transition: opacity var(--motion-duration-media) step-end;
+  }
+}
+
 .featured-works__media-surface {
   grid-area: 1 / 1;
   display: block;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: var(--radius-image);
 }
 
 .featured-works__media-surface :deep(.responsive-picture),
@@ -409,13 +425,7 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-.featured-works__media-surface :deep(.responsive-picture) {
-  overflow: hidden;
-  border-radius: var(--radius-image);
-}
-
 .featured-works__media-surface :deep(.responsive-picture__image) {
-  border-radius: var(--radius-image);
   object-fit: var(--featured-fit, cover);
 }
 
