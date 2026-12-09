@@ -488,6 +488,55 @@ test('1024px 触控 Header 首次点击展开关于我们二级菜单', async ({
   await page.close()
 })
 
+for (const width of [390, 1440]) {
+  test(`代表作品在 ${width}px 前后切换时底图铺满画框`, async ({ browser }) => {
+    const touch = width === 390
+    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: touch, reducedMotion: 'no-preference' })
+    await seedPublicCatalog(page, [1, 2].map(index => ({
+      slug: `e2e-public-featured-motion-${index}`,
+      characterName: `切换作品${index}`,
+      featured: true,
+      photos: [{ alt: `作品照${index}`, width: 2400, height: 3200 }],
+    })))
+    await page.route(url => url.hostname === '127.0.0.2', route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="navy"/></svg>',
+    }))
+    await page.goto(publicBaseURL)
+    await page.waitForFunction(() => Boolean((document.querySelector('#__nuxt') as Element & { __vue_app__?: unknown })?.__vue_app__))
+    const featured = page.getByTestId('featured-works')
+    const link = featured.locator('.featured-works__media')
+    const frame = link.locator('.featured-works__media-frame')
+    await link.scrollIntoViewIfNeeded()
+    const pause = featured.locator('[data-featured-action="pause"]')
+    await pause.press('Space')
+    await expect(pause).toHaveAttribute('aria-pressed', 'true')
+    await frame.locator('picture > img').evaluate((img: HTMLImageElement) => img.decode())
+    for (const step of [1, -1]) {
+      const midTransition = frame.evaluate(root => new Promise<boolean>(resolve => {
+        root.addEventListener('transitionrun', () => {
+          const outgoing = root.querySelector('[class*="-leave-active"]')!
+          for (const animation of outgoing.getAnimations()) {
+            animation.currentTime = Number(animation.effect!.getTiming().duration) / 2
+          }
+          const photo = outgoing.getBoundingClientRect()
+          const box = root.getBoundingClientRect()
+          resolve(getComputedStyle(outgoing).opacity === '1'
+            && photo.left <= box.left && photo.right >= box.right
+            && photo.top <= box.top && photo.bottom >= box.bottom)
+        }, { once: true })
+      }))
+      if (touch) await swipeTouch(page, link, -120 * step, 12)
+      else await link.press(step === 1 ? 'ArrowRight' : 'ArrowLeft')
+      expect(await midTransition).toBe(true)
+      await expect(frame).toHaveCSS('overflow', /clip|hidden/)
+      await expect(frame.locator('picture')).toHaveCount(1)
+      await frame.locator('picture > img').evaluate((img: HTMLImageElement) => img.decode())
+    }
+    await page.close()
+  })
+}
+
 test('手机可在首页整幕和代表作品图片上斜向滑动切换', async ({ browser }) => {
   const page = await browser.newPage({
     hasTouch: true,
