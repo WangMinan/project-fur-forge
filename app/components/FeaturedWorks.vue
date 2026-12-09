@@ -19,12 +19,12 @@ const activeFrameLabel = computed(() => String(activeIndex.value + 1).padStart(2
 const totalFrameLabel = computed(() => String(works.value.length).padStart(2, '0'))
 const titleRef = useTemplateRef<HTMLElement>('title')
 const speciesRef = useTemplateRef<HTMLElement>('species')
-const transitionDirection = shallowRef<'next' | 'prev'>('next')
 const motionSequence = shallowRef(0)
+const loadedPhotoSequence = shallowRef(0)
+const photoDirection = shallowRef<-1 | 1>(1)
 const userPaused = shallowRef(false)
 const { controlsRevealed, revealControls, revealForFinePointer, onPointerLeave, onHeroClick }
   = useCarouselControls(() => userPaused.value)
-const mediaTransitionName = computed(() => `public-media-${transitionDirection.value}`)
 
 const { reduceMotion, restart: restartAutoplayTimer } = useCarouselPlayback({
   advance: () => selectWork(1, false),
@@ -49,23 +49,18 @@ function animateText(direction: -1 | 1, sequence: number) {
 
 function selectWork(step: -1 | 1, restartAutoplay = true) {
   if (!canNavigate.value) return
-  transitionDirection.value = step === 1 ? 'next' : 'prev'
-  motionSequence.value += 1
-  const sequence = motionSequence.value
-  activeIndex.value = (activeIndex.value + step + works.value.length) % works.value.length
-  void nextTick(() => animateText(step, sequence))
-  if (restartAutoplay) restartAutoplayTimer()
+  const index = (activeIndex.value + step + works.value.length) % works.value.length
+  selectWorkAt(index, step, restartAutoplay)
 }
 
-function selectWorkAt(index: number) {
+function selectWorkAt(index: number, step: -1 | 1 = index > activeIndex.value ? 1 : -1, restartAutoplay = true) {
   if (!canNavigate.value || index === activeIndex.value) return
-  const step = index > activeIndex.value ? 1 : -1
-  transitionDirection.value = step === 1 ? 'next' : 'prev'
+  photoDirection.value = step
   motionSequence.value += 1
   const sequence = motionSequence.value
   activeIndex.value = index
   void nextTick(() => animateText(step, sequence))
-  restartAutoplayTimer()
+  if (restartAutoplay) restartAutoplayTimer()
 }
 
 function togglePause() {
@@ -204,21 +199,26 @@ onBeforeUnmount(() => {
         class="featured-works__media"
         :data-work-slug="activeWork.work.slug"
         :aria-label="t('count.viewWork', { name: activeWork.work.characterName })"
+        @load.capture="loadedPhotoSequence = motionSequence"
       >
-        <span class="featured-works__media-frame">
-          <Transition :name="mediaTransitionName">
-            <span :key="activeWork.work.slug" class="featured-works__media-surface">
-              <ResponsivePicture
-                :sources="activeWork.card.sources"
-                :style="{ '--featured-fit': activeWork.card.fit ?? 'cover' }"
-                :alt="activeWork.card.alt"
-                loading="eager"
-                fetchpriority="high"
-                sizes="(min-width: 1200px) 400px, (min-width: 768px) 352px, 72vw"
-              />
-            </span>
-          </Transition>
-        </span>
+        <ResponsivePicture
+          :key="activeWork.work.slug"
+          class="featured-works__photo"
+          :class="{
+            'featured-photo-pending': loadedPhotoSequence !== motionSequence,
+            'featured-photo-reveal': motionSequence > 0 && loadedPhotoSequence === motionSequence,
+          }"
+          :sources="activeWork.card.sources"
+          :style="{
+            '--featured-fit': activeWork.card.fit ?? 'cover',
+            '--featured-enter-x': photoDirection === 1 ? '24px' : '-24px',
+          }"
+          :alt="activeWork.card.alt"
+          loading="eager"
+          fetchpriority="high"
+          sizes="(min-width: 1200px) 400px, (min-width: 768px) 352px, 72vw"
+          @error="loadedPhotoSequence = motionSequence"
+        />
       </NuxtLink>
 
       <div class="featured-works__info">
@@ -389,43 +389,43 @@ onBeforeUnmount(() => {
   z-index: 2;
   justify-self: end;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: min(72%, 17.5rem);
   margin-top: 2.6rem;
   aspect-ratio: 3 / 4;
   border-radius: var(--radius-image);
+}
+
+.featured-works__photo {
+  height: 100%;
+  overflow: clip;
+  border-radius: inherit;
   box-shadow: var(--public-media-shadow-medium);
 }
 
-.featured-works__media-frame {
-  display: grid;
-  overflow: clip;
-  border-radius: inherit;
+.featured-photo-pending {
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Keep the outgoing photo under the incoming one until it fills the frame. */
-  .featured-works__media-surface.public-media-next-leave-active,
-  .featured-works__media-surface.public-media-prev-leave-active {
-    transform: none;
-    transition: opacity var(--motion-duration-media) step-end;
+  .featured-photo-reveal {
+    animation: featured-photo-in var(--motion-duration-content) var(--motion-ease-standard);
   }
 }
 
-.featured-works__media-surface {
-  grid-area: 1 / 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+@keyframes featured-photo-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--featured-enter-x));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
-.featured-works__media-surface :deep(.responsive-picture),
-.featured-works__media-surface :deep(.responsive-picture__image) {
-  width: 100%;
+.featured-works__photo :deep(.responsive-picture__image) {
   height: 100%;
-}
-
-.featured-works__media-surface :deep(.responsive-picture__image) {
   object-fit: var(--featured-fit, cover);
 }
 
@@ -717,8 +717,11 @@ onBeforeUnmount(() => {
     justify-self: start;
     width: min(23rem, 43vw, calc((100svh - var(--public-anchor-offset) - 10rem) * 0.75));
     margin-top: 1.4rem;
-    box-shadow: var(--public-media-shadow-high);
     transform: translateY(-1.75rem);
+  }
+
+  .featured-works__photo {
+    box-shadow: var(--public-media-shadow-high);
   }
 
   .featured-works__info {

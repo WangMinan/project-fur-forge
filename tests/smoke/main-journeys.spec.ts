@@ -489,7 +489,7 @@ test('1024px 触控 Header 首次点击展开关于我们二级菜单', async ({
 })
 
 for (const width of [390, 1440]) {
-  test(`代表作品在 ${width}px 前后切换时底图铺满画框`, async ({ browser }) => {
+  test(`代表作品在 ${width}px 切换时旧图立即消失，新图从切换方向淡入`, async ({ browser }) => {
     const touch = width === 390
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: touch, reducedMotion: 'no-preference' })
     await seedPublicCatalog(page, [1, 2].map(index => ({
@@ -506,32 +506,44 @@ for (const width of [390, 1440]) {
     await page.waitForFunction(() => Boolean((document.querySelector('#__nuxt') as Element & { __vue_app__?: unknown })?.__vue_app__))
     const featured = page.getByTestId('featured-works')
     const link = featured.locator('.featured-works__media')
-    const frame = link.locator('.featured-works__media-frame')
+    const photo = link.locator('picture')
     await link.scrollIntoViewIfNeeded()
     const pause = featured.locator('[data-featured-action="pause"]')
     await pause.press('Space')
     await expect(pause).toHaveAttribute('aria-pressed', 'true')
-    await frame.locator('picture > img').evaluate((img: HTMLImageElement) => img.decode())
+    await expect(link).toHaveCSS('box-shadow', 'none')
+    await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await photo.locator('img').evaluate((img: HTMLImageElement) => img.decode())
     for (const step of [1, -1]) {
-      const midTransition = frame.evaluate(root => new Promise<boolean>(resolve => {
-        root.addEventListener('transitionrun', () => {
-          const outgoing = root.querySelector('[class*="-leave-active"]')!
-          for (const animation of outgoing.getAnimations()) {
-            animation.currentTime = Number(animation.effect!.getTiming().duration) / 2
-          }
-          const photo = outgoing.getBoundingClientRect()
-          const box = root.getBoundingClientRect()
-          resolve(getComputedStyle(outgoing).opacity === '1'
-            && photo.left <= box.left && photo.right >= box.right
-            && photo.top <= box.top && photo.bottom >= box.bottom)
-        }, { once: true })
-      }))
+      const midTransition = await link.evaluateHandle((root, direction) => {
+        const previous = root.querySelector('picture > img')
+        const before = root.getBoundingClientRect()
+        const sample = new Promise(resolve => root.addEventListener('animationstart', event => {
+          const layer = event.target as HTMLElement
+          const animation = layer.getAnimations()[0]!
+          animation.currentTime = Number(animation.effect!.getTiming().duration) / 4
+          const style = getComputedStyle(layer)
+          const opacity = Number(style.opacity)
+          const box = layer.getBoundingClientRect()
+          resolve({
+            oldGone: !root.contains(previous),
+            fading: opacity > 0 && opacity < 1,
+            directional: new DOMMatrix(style.transform).m41 * direction > 0,
+            roundedShadow: style.boxShadow !== 'none' && style.borderRadius === getComputedStyle(root).borderRadius,
+            sameSize: Math.abs(box.width - before.width) < 0.01 && Math.abs(box.height - before.height) < 0.01,
+          })
+        }, { once: true }))
+        return { sample }
+      }, step)
       if (touch) await swipeTouch(page, link, -120 * step, 12)
       else await link.press(step === 1 ? 'ArrowRight' : 'ArrowLeft')
-      expect(await midTransition).toBe(true)
-      await expect(frame).toHaveCSS('overflow', /clip|hidden/)
-      await expect(frame.locator('picture')).toHaveCount(1)
-      await frame.locator('picture > img').evaluate((img: HTMLImageElement) => img.decode())
+      expect(await midTransition.evaluate(handle => handle.sample)).toEqual({
+        oldGone: true, fading: true, directional: true, roundedShadow: true, sameSize: true,
+      })
+      await midTransition.dispose()
+      await expect(photo).toHaveCSS('overflow', /clip|hidden/)
+      await expect(photo).toHaveCount(1)
+      await photo.locator('img').evaluate((img: HTMLImageElement) => img.decode())
     }
     await page.close()
   })
