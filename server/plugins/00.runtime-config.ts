@@ -1,9 +1,7 @@
-import { getRuntimeConfig } from '../utils/runtime-config'
+import { sessionAppSecret } from '../runtime/session-secret'
 
 export default defineNitroPlugin(() => {
-  const config = getRuntimeConfig()
-
-  if (config.sessionSecret) {
-    process.env.NUXT_SESSION_PASSWORD = config.sessionSecret
+  if (useRuntimeConfig().appSecret !== sessionAppSecret) {
+    throw new Error('Nuxt could not initialize the configured session secret.')
   }
 })
