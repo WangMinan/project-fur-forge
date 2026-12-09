@@ -186,6 +186,10 @@ const activeImageStyle = computed(() => {
   touch-action: pan-y pinch-zoom;
 }
 
+.work-gallery:not(.work-gallery--single) .work-gallery__stage {
+  box-shadow: var(--public-media-shadow-low);
+}
+
 .work-gallery__stage :deep(.work-gallery__image) {
   position: absolute;
   inset: 0;
@@ -223,6 +227,7 @@ const activeImageStyle = computed(() => {
   overflow: hidden;
   background: var(--image-placeholder);
   border-radius: var(--radius-image);
+  box-shadow: var(--public-media-shadow-low);
 }
 
 .work-gallery__thumbs {

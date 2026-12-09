@@ -91,6 +91,7 @@ const adoptionTo = computed(() => ({
   overflow: hidden;
   border-radius: var(--radius-image);
   background: color-mix(in srgb, var(--public-media-canvas) 46%, white);
+  box-shadow: var(--public-media-shadow-low);
 }
 
 /** 完整设定图优先；媒体画布只留白，不以 cover 统一裁切角色内容。 */

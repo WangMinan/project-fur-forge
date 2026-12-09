@@ -401,6 +401,7 @@ onBeforeUnmount(() => {
   padding: clamp(0.5rem, 1.5vw, 1.5rem);
   background: var(--public-media-canvas);
   border-radius: var(--radius-image);
+  box-shadow: var(--public-media-shadow-low);
   color: inherit;
   place-items: center;
 }
@@ -735,6 +736,7 @@ onBeforeUnmount(() => {
     grid-row: 1;
     height: min(64svh, 38rem);
     margin-top: clamp(2rem, 4vw, 4rem);
+    box-shadow: var(--public-media-shadow-medium);
   }
 
   .home-adoption-poster__caption {
