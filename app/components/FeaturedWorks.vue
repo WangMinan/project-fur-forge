@@ -391,6 +391,7 @@ onBeforeUnmount(() => {
   margin-top: 2.6rem;
   aspect-ratio: 3 / 4;
   border-radius: var(--radius-image);
+  box-shadow: var(--public-media-shadow-medium);
 }
 
 .featured-works__media-surface {
@@ -706,6 +707,7 @@ onBeforeUnmount(() => {
     justify-self: start;
     width: min(23rem, 43vw, calc((100svh - var(--public-anchor-offset) - 10rem) * 0.75));
     margin-top: 1.4rem;
+    box-shadow: var(--public-media-shadow-high);
     transform: translateY(-1.75rem);
   }
 

@@ -59,6 +59,7 @@ withDefaults(defineProps<{
   aspect-ratio: 4 / 5;
   background: var(--public-media-canvas);
   border-radius: var(--radius-image);
+  box-shadow: var(--public-media-shadow-low);
   overflow: hidden;
 }
 
