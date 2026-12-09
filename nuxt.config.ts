@@ -45,6 +45,7 @@ const e2eFakeMediaPlugin = fileURLToPath(
 ).replaceAll('\\', '/')
 const e2eBuildDir = process.env.E2E_BUILD_DIR
 const e2eOutputDir = process.env.E2E_OUTPUT_DIR
+const sessionBootstrap = fileURLToPath(new URL('./server/runtime/session-secret.ts', import.meta.url)).replaceAll('\\', '/')
 
 export default defineNuxtConfig({
   ...(e2eBuildDir ? { buildDir: e2eBuildDir } : {}),
@@ -139,7 +140,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     session: {
       name: '__Host-fur-forge-session',
-      password: 'development-only-session-secret-32-chars',
       maxAge: 8 * 60 * 60,
       cookie: {
         httpOnly: true,
@@ -150,6 +150,9 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    // Nitro snapshots the shared runtime config before server plugins run.
+    unenv: { polyfill: [sessionBootstrap] },
+    moduleSideEffects: [sessionBootstrap],
     ...(e2eOutputDir ? { output: { dir: e2eOutputDir } } : {}),
     errorHandler: './server/error.ts',
     externals: {

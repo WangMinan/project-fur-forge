@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
   // 生产使用同一 SESSION_SECRET；本地/测试复用 nuxt-auth-utils
   // 已在使用的会话密钥，不为统计引入第二份 secret。
   const sessionSecret = config.sessionSecret
-    ?? useRuntimeConfig(event).session?.password
+    ?? useRuntimeConfig(event).appSecret
   if (sessionSecret) {
     assertRequestRateLimit(event, 'analytics', {
       analyticsSession: analyticsSessionHmac(
