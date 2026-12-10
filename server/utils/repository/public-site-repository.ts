@@ -265,9 +265,7 @@ function snapshot(
       designSheet, id: row.id, sortOrder: row.sortOrder, summary, studioPhotos: photos, updatedAt: row.updatedAt,
       showAdoptionCoverInDetail: Boolean(row.showAdoptionCoverInDetail), showDesignSheetInDetail: Boolean(row.showDesignSheetInDetail),
       ...(selected ? { adoptionSourceAssetId: selected.assetId } : {}),
-      adoptionCatalog: row.showInAdoptions
-        ? catalogCover ?? (adoption?.status === 'adopted' ? card : null)
-        : null,
+      adoptionCatalog: row.showInAdoptions ? catalogCover : null,
       homeAdoption: composed ? cardFor(selected, 'home-adoption') : selectedLegacy,
       featuredSummary: featuredCard ? { ...summary, card: featuredCard } : null,
     })

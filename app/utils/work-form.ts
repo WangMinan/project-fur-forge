@@ -5,6 +5,7 @@ import type {
   WorkPurpose,
 } from '../../shared/types/contracts'
 import { PUBLIC_FEATURED_LIMIT } from '~~/shared/constants/featured'
+import { ADOPTION_CATALOG_MEDIA_HINT } from '~~/shared/schemas/work'
 import { parseCnyYuanInput, toCnyYuanInput } from './price'
 
 export { PUBLIC_FEATURED_LIMIT }
@@ -12,7 +13,7 @@ export { PUBLIC_FEATURED_LIMIT }
 export interface WorkBasicsForm {
   artist: string
   adoptionStatus: AdoptionStatus | ''
-  showInAdoptions: boolean
+  showInAdoptions?: boolean
   characterName: string
   featured: boolean
   priceYuan: string
@@ -22,6 +23,7 @@ export interface WorkBasicsForm {
 }
 
 export interface WorkFormErrors {
+  showInAdoptions?: string
   artist?: string
   adoptionStatus?: string
   characterName?: string
@@ -36,7 +38,6 @@ export function emptyWorkForm(): WorkBasicsForm {
   return {
     artist: '',
     adoptionStatus: '',
-    showInAdoptions: true,
     characterName: '',
     featured: false,
     priceYuan: '',
@@ -46,12 +47,17 @@ export function emptyWorkForm(): WorkBasicsForm {
   }
 }
 
+export function hasAdoptionArtwork(work: ManagedWorkDto | null) {
+  return work?.purpose === 'adoption'
+    && (work.designSheet?.status === 'READY' || work.adoptionCover?.status === 'READY')
+}
+
 export function workFormFromDto(dto: ManagedWorkDto): WorkBasicsForm {
   const adoption = dto.purpose === 'adoption' ? dto : null
   return {
     artist: adoption?.artist ?? '',
     adoptionStatus: adoption?.adoptionStatus ?? '',
-    showInAdoptions: adoption?.showInAdoptions ?? true,
+    ...(adoption && hasAdoptionArtwork(adoption) ? { showInAdoptions: adoption.showInAdoptions } : {}),
     characterName: dto.characterName,
     featured: dto.featured,
     priceYuan: adoption?.priceCnyMinor != null
@@ -63,7 +69,7 @@ export function workFormFromDto(dto: ManagedWorkDto): WorkBasicsForm {
   }
 }
 
-export function validateWorkForm(form: WorkBasicsForm): WorkFormErrors {
+export function validateWorkForm(form: WorkBasicsForm, artworkReady = false): WorkFormErrors {
   const errors: WorkFormErrors = {}
   if (form.characterName.trim() === '') {
     errors.characterName = '角色名为必填项'
@@ -75,6 +81,9 @@ export function validateWorkForm(form: WorkBasicsForm): WorkFormErrors {
     errors.slug = '只能使用小写字母、数字与连字符，且不能以连字符开头或结尾'
   }
   if (form.purpose === 'adoption') {
+    if (form.showInAdoptions && !artworkReady) {
+      errors.showInAdoptions = ADOPTION_CATALOG_MEDIA_HINT
+    }
     if (form.artist.trim().length > 100) {
       errors.artist = '画师署名最多100个字符'
     }
@@ -108,7 +117,7 @@ export function toWorkFieldsPayload(form: WorkBasicsForm): WorkFields {
       ...base,
       purpose: 'adoption',
       adoptionStatus: form.adoptionStatus,
-      showInAdoptions: form.showInAdoptions,
+      ...(form.showInAdoptions !== undefined ? { showInAdoptions: form.showInAdoptions } : {}),
       artist: form.artist.trim() || null,
       priceCnyMinor: parseCnyYuanInput(form.priceYuan).minorUnits ?? null,
     }

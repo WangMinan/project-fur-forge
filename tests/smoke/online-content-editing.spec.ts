@@ -3,6 +3,41 @@ import { adminBaseURL, E2E_DATABASE_FILE, loginAsAdmin, publicBaseURL } from '..
 import { openFixtureDatabase } from '../e2e/helpers/fixture-db'
 import { seedHeroCollections, seedPublicCatalog } from '../e2e/helpers/public-catalog'
 
+test('photo-only adoption cannot enable catalog visibility but can save other details', async ({ page }) => {
+  const { csrfToken } = await loginAsAdmin(page)
+  const slug = 'e2e-public-photos-only'
+  await seedPublicCatalog(page, [{
+    slug, characterName: '验收角色', purpose: 'adoption', adoptionStatus: 'adopted',
+    photos: [{ alt: '出厂照' }],
+  }])
+  const detail = await (await page.request.get(`${publicBaseURL}/api/public/v1/works/${slug}`)).json()
+  const id = detail.data.work.id
+  await page.goto(`${adminBaseURL}/admin/works/${id}`)
+  const toggle = page.getByRole('switch', { name: '在设定领养页面展示' })
+  await expect(toggle).not.toBeChecked()
+  await expect(toggle).toBeDisabled()
+  await expect(toggle).toHaveAccessibleDescription(/请先上传并保存设定图或领养横版封面/)
+  const url = `${adminBaseURL}/api/admin/v1/works/${id}`
+  const before = (await (await page.request.get(url)).json()).data
+  const invalid = await page.request.put(url, {
+    headers: { Origin: adminBaseURL, 'x-csrf-token': csrfToken },
+    data: { expectedVersion: before.version, payload: {
+      slug, characterName: '不应写入', species: before.species, purpose: 'adoption',
+      adoptionStatus: 'adopted', priceCnyMinor: null, featured: false, showInAdoptions: true,
+    } },
+  })
+  expect(invalid.status()).toBe(409)
+  expect((await invalid.json()).error.reason).toBe('ADOPTION_CATALOG_MEDIA_REQUIRED')
+  expect((await (await page.request.get(url)).json()).data).toEqual(before)
+  await page.locator('#f-artist').fill('测试署名')
+  await page.getByRole('button', { name: '保存修改', exact: true }).click()
+  await expect(page.getByText('修改已保存，公开端已更新。', { exact: true })).toBeVisible()
+  await page.goto(`${publicBaseURL}/adoptions`)
+  await expect(page.locator(`[data-work-slug="${slug}"]`)).toHaveCount(0)
+  await page.goto(`${publicBaseURL}/works`)
+  await expect(page.locator(`[data-work-slug="${slug}"]`)).toBeVisible()
+})
+
 test('adoption directory switch saves online and allows an adopted card to return', async ({ page, context }) => {
   await loginAsAdmin(page)
   const slug = 'e2e-public-adoption-switch'

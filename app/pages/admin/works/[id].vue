@@ -12,6 +12,7 @@ import { AdminApiError } from '~/composables/useAdminApi'
 import type { WorkBasicsForm } from '~/utils/work-form'
 import {
   emptyWorkForm,
+  hasAdoptionArtwork,
   hasWorkFormError,
   toWorkFieldsPayload,
   validateWorkForm,
@@ -89,7 +90,8 @@ const featuredEligible = computed(() => work.value?.studioPhotos.some(
   photo => photo.height > photo.width,
 ) ?? false)
 
-const errors = computed(() => validateWorkForm(form.value))
+const artworkReady = computed(() => hasAdoptionArtwork(work.value))
+const errors = computed(() => validateWorkForm(form.value, artworkReady.value))
 const invalid = computed(() => hasWorkFormError(errors.value))
 
 const isDirty = computed(() =>
@@ -350,6 +352,7 @@ useSeoMeta({
             v-model="form"
             :disabled="saving || mediaBusy"
             :featured-eligible="featuredEligible"
+            :has-adoption-artwork="artworkReady"
             :errors="errors"
             :show-errors="submitted"
           />

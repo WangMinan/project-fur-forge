@@ -1,4 +1,5 @@
 import { PUBLIC_FEATURED_LIMIT } from '~~/shared/constants/featured'
+import { ADOPTION_CATALOG_MEDIA_HINT } from '~~/shared/schemas/work'
 import type { ErrorReason } from '~~/shared/types/contracts'
 import { AdminApiError } from '~/composables/useAdminApi'
 
@@ -17,6 +18,7 @@ const REASON_MESSAGES: Partial<Record<ErrorReason, string>> = {
     '内容已在其他地方被修改（版本冲突），本次修改未保存。',
   DETAIL_GALLERY_EMPTY: '详情图集至少保留一张图片，请先开启附加图或添加图片。',
   ADOPTION_SOURCE_UNAVAILABLE: '所选领养封面来源尚无可用图片。请选择已有的横版封面或设定图；如需给已发布作品补图，请先下架。',
+  ADOPTION_CATALOG_MEDIA_REQUIRED: ADOPTION_CATALOG_MEDIA_HINT,
   WORK_PUBLISHED_READONLY:
     '作品已发布：修改图片资产或删除作品前，请先下架。',
   WORK_PURPOSE_MEDIA_REQUIRED:
