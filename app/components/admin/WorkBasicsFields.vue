@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import type { WorkBasicsForm, WorkFormErrors } from '~/utils/work-form'
 import { PUBLIC_FEATURED_LIMIT } from '~/utils/work-form'
-import { WORK_PURPOSE_VALUES } from '~~/shared/schemas/work'
+import { ADOPTION_CATALOG_MEDIA_HINT, WORK_PURPOSE_VALUES } from '~~/shared/schemas/work'
 import { WORK_PURPOSE_LABELS } from '~/utils/work-labels'
 
 const props = withDefaults(defineProps<{
   disabled?: boolean
   errors: WorkFormErrors
   featuredEligible?: boolean
+  hasAdoptionArtwork?: boolean
   showErrors?: boolean
 }>(), {
   disabled: false,
   featuredEligible: false,
+  hasAdoptionArtwork: false,
   showErrors: false,
 })
 
@@ -128,12 +130,15 @@ function errorFor(key: keyof WorkFormErrors) {
               class="checkbox__input"
               type="checkbox"
               role="switch"
-              :disabled="disabled"
+              :disabled="disabled || (!hasAdoptionArtwork && !form.showInAdoptions)"
+              :aria-invalid="errorFor('showInAdoptions') ? 'true' : undefined"
               aria-describedby="f-adoption-catalog-hint"
             >
             <span>在设定领养页面展示</span>
           </label>
-          <p id="f-adoption-catalog-hint" class="field__hint">保存后生效，仅控制已发布角色在设定领养目录中的展示。</p>
+          <p id="f-adoption-catalog-hint" :class="errorFor('showInAdoptions') ? 'field__error' : 'field__hint'">
+            {{ hasAdoptionArtwork ? '保存后生效，仅控制已发布角色在设定领养目录中的展示。' : ADOPTION_CATALOG_MEDIA_HINT }}
+          </p>
         </div>
         <div class="field">
           <label class="field__label" for="f-price">价格（人民币元）</label>

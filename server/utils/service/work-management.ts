@@ -5,6 +5,7 @@ import { assertNoWorkOperation, assertWorkDisplay, displayMediaState, workDispla
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import {
+  ADOPTION_CATALOG_MEDIA_HINT,
   managedAdoptionCoverDtoSchema,
   managedDesignSheetDtoSchema,
   managedWorkDtoSchema,
@@ -58,6 +59,7 @@ interface AdoptionCoverInput {
 interface WorkRow {
   adoptionStatus: 'available' | 'adopted' | null
   showInAdoptions: number
+  hasAdoptionArtwork: number
   artist: string | null
   characterName: string
   featured: number
@@ -84,6 +86,11 @@ const selectWork = `
     species, purpose,
     adoption_status AS adoptionStatus, artist,
     COALESCE(show_in_adoptions, adoption_status = 'available', 0) AS showInAdoptions,
+    EXISTS (
+      SELECT 1 FROM work_assets AS r JOIN assets AS a ON a.id = r.asset_id
+      WHERE r.work_id = works.id AND r.role IN ('design_sheet', 'adoption_cover')
+        AND a.role = r.role AND a.status = 'READY'
+    ) AS hasAdoptionArtwork,
     price_amount_minor AS priceAmountMinor,
     price_currency AS priceCurrency,
     publication_status AS publicationStatus,
@@ -249,7 +256,7 @@ function managedWork(
     ? {
         ...base,
         adoptionStatus: row.adoptionStatus,
-        showInAdoptions: Boolean(row.showInAdoptions),
+        showInAdoptions: Boolean(row.showInAdoptions && row.hasAdoptionArtwork),
         artist: row.artist,
         adoptionCover: adoptionCover(sqlite, row.id),
         designSheet: designSheet(sqlite, row.id),
@@ -517,6 +524,9 @@ export function createManagedWork(
   now = Date.now(),
 ) {
   const id = randomUUID()
+  if (input.purpose === 'adoption' && input.showInAdoptions) {
+    throw new ServiceError(409, 'CONFLICT', ADOPTION_CATALOG_MEDIA_HINT, 'ADOPTION_CATALOG_MEDIA_REQUIRED')
+  }
   if (input.featured) {
     throw new ServiceError(
       409,
@@ -595,6 +605,9 @@ export function updateManagedWork(
       let showInAdoptions: number | null = null
       let catalogOnlyEdit = false
       if (input.purpose === 'adoption') {
+        if (input.showInAdoptions && !current.hasAdoptionArtwork) {
+          throw new ServiceError(409, 'CONFLICT', ADOPTION_CATALOG_MEDIA_HINT, 'ADOPTION_CATALOG_MEDIA_REQUIRED')
+        }
         const enteringAdopted = input.adoptionStatus === 'adopted' && current.adoptionStatus !== 'adopted'
         const previous = current.adoptionStatus === null ? input.adoptionStatus === 'available' : Boolean(current.showInAdoptions)
         showInAdoptions = Number(input.showInAdoptions ?? (!enteringAdopted && previous))

@@ -9,7 +9,7 @@ import { migrateDatabase, openDatabase } from '../../server/utils/database'
 import { generatePublicVariants, workAssetPublicUsages } from '../../server/utils/recipe/media-recipe'
 import { readyAssetSource } from '../../server/utils/recipe/media-source'
 import { createSqlitePublicSiteRepository } from '../../server/utils/repository/public-site-repository'
-import { updateManagedWork } from '../../server/utils/service/work-management'
+import { createManagedWork, getManagedWork, updateManagedWork } from '../../server/utils/service/work-management'
 import { FakeMediaStorage } from '../helpers/fake-media-storage'
 
 const NOW = Date.UTC(2026, 7, 16)
@@ -122,14 +122,18 @@ describe('R3-D adoption public projection', () => {
     expect(home.currentAdoptions.items).toEqual([])
     expect(repository.getWorkBySlug('pinecone')?.media.gallery.map(photo => photo.assetId)).toEqual([photoId])
     expect(repository.listAdoptions().items).toEqual([])
-    updateManagedWork(sqlite, id, 1, {
-      slug: 'pinecone', characterName: '松果', species: '犬科', purpose: 'adoption',
-      adoptionStatus: 'adopted', priceCnyMinor: null, featured: true, showInAdoptions: true,
-    })
-    expect(repository.listAdoptions()).toMatchObject({
-      availableCount: 0, resultCount: 1,
-      items: [{ work: { adoptionStatus: 'adopted' }, cover: { assetId: photoId } }],
-    })
+    const fields = {
+      slug: 'pinecone', characterName: '松果', species: '犬科', purpose: 'adoption' as const,
+      adoptionStatus: 'adopted' as const, priceCnyMinor: null, featured: true, showInAdoptions: true,
+    }
+    const rejection = expect.objectContaining({ reason: 'ADOPTION_CATALOG_MEDIA_REQUIRED' })
+    expect(() => createManagedWork(sqlite, { ...fields, slug: 'new-pinecone', featured: false })).toThrow(rejection)
+    expect(() => updateManagedWork(sqlite, id, 1, fields)).toThrow(rejection)
+    // Historical photo-only records may already have the switch enabled.
+    sqlite.prepare('UPDATE works SET show_in_adoptions=1 WHERE id=?').run(id)
+    expect(getManagedWork(sqlite, id)).toMatchObject({ version: 1, showInAdoptions: false })
+    expect(repository.listAdoptions()).toMatchObject({ resultCount: 0, items: [] })
+    expect(repository.listWorks().items[0]?.card.assetId).toBe(photoId)
     expect(repository.getHomeAggregate().currentAdoptions.items).toEqual([])
   })
 

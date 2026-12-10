@@ -13,6 +13,7 @@ export const PUBLICATION_STATUS_VALUES = ['draft', 'published', 'unpublished'] a
 export const workPurposeSchema = z.enum(WORK_PURPOSE_VALUES)
 export const publicationStatusSchema = z.enum(PUBLICATION_STATUS_VALUES)
 export const adoptionStatusSchema = z.enum(['available', 'adopted'])
+export const ADOPTION_CATALOG_MEDIA_HINT = '请先上传并保存设定图或领养横版封面，再开启目录展示。'
 export const artistSchema = z.string().trim().max(100).transform(value => value || null).nullable()
 
 export const adoptionStatusReviewItemSchema = z.object({

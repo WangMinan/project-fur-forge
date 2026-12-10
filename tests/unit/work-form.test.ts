@@ -79,7 +79,6 @@ describe('toWorkFieldsPayload', () => {
 
     expect(payload).toEqual({
       adoptionStatus: 'available',
-      showInAdoptions: true,
       artist: null,
       characterName: '小鲤',
       featured: false,
@@ -130,6 +129,12 @@ describe('toWorkFieldsPayload', () => {
 })
 
 describe('validateWorkForm', () => {
+  it('requires saved adoption artwork only when requesting directory visibility', () => {
+    const form = { ...emptyWorkForm(), purpose: 'adoption' as const, showInAdoptions: true }
+    expect(validateWorkForm(form, false).showInAdoptions).toContain('设定图或领养横版封面')
+    expect(validateWorkForm(form, true).showInAdoptions).toBeUndefined()
+    expect(validateWorkForm({ ...form, showInAdoptions: false }, false).showInAdoptions).toBeUndefined()
+  })
   it('accepts a complete commission form', () => {
     const errors = validateWorkForm({
       ...emptyWorkForm(),
