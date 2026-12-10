@@ -53,6 +53,7 @@ export const workFieldsSchema = z.discriminatedUnion('purpose', [
   mutableWorkBaseSchema.extend({
     purpose: z.literal('adoption'),
     adoptionStatus: adoptionStatusSchema,
+    showInAdoptions: z.boolean().optional(),
     artist: artistSchema.optional(),
     priceCnyMinor: z.number().int().positive().nullable(),
   }).strict(),
@@ -179,6 +180,7 @@ export const managedWorkDtoSchema = z.discriminatedUnion('purpose', [
   managedWorkBaseSchema.extend({
     purpose: z.literal('adoption'),
     adoptionStatus: adoptionStatusSchema.nullable(),
+    showInAdoptions: z.boolean(),
     adoptionCover: managedAdoptionCoverDtoSchema.nullable(),
     designSheet: managedDesignSheetDtoSchema.nullable(),
     artist: artistSchema.default(null),
@@ -217,6 +219,7 @@ export const publicSafeWorkPreviewDtoSchema = z.discriminatedUnion('purpose', [
   publicSafeWorkPreviewBaseSchema.extend({
     purpose: z.literal('adoption'),
     adoptionStatus: adoptionStatusSchema.nullable(),
+    showInAdoptions: z.boolean(),
     adoptionCover: managedAdoptionCoverDtoSchema.nullable(),
     designSheet: managedDesignSheetDtoSchema.nullable(),
     artist: artistSchema.default(null),

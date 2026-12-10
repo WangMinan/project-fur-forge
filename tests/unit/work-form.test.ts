@@ -16,6 +16,7 @@ function managedWork(overrides: Record<string, unknown> = {}): ManagedWorkDto {
     ? {
         adoptionCover: null,
         adoptionStatus: null,
+        showInAdoptions: false,
         designSheet: null,
         priceCnyMinor: null,
       }
@@ -78,6 +79,7 @@ describe('toWorkFieldsPayload', () => {
 
     expect(payload).toEqual({
       adoptionStatus: 'available',
+      showInAdoptions: true,
       artist: null,
       characterName: '小鲤',
       featured: false,

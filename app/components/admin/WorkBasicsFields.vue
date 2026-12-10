@@ -18,6 +18,11 @@ const props = withDefaults(defineProps<{
 const form = defineModel<WorkBasicsForm>({ required: true })
 const purposeOptions = WORK_PURPOSE_VALUES.map(value => ({ value, label: WORK_PURPOSE_LABELS[value] }))
 
+function setAdoptionStatus(value: WorkBasicsForm['adoptionStatus']) {
+  if (value === 'adopted' && form.value.adoptionStatus !== value) form.value.showInAdoptions = false
+  form.value.adoptionStatus = value
+}
+
 function errorFor(key: keyof WorkFormErrors) {
   return props.showErrors ? props.errors[key] : undefined
 }
@@ -104,17 +109,32 @@ function errorFor(key: keyof WorkFormErrors) {
           <label class="field__label" for="f-adoption-status">领养状态 <span aria-hidden="true">*</span></label>
           <AdminSelect
             id="f-adoption-status"
-            v-model="form.adoptionStatus"
+            :model-value="form.adoptionStatus"
             required
             :disabled="disabled"
             :aria-invalid="errorFor('adoptionStatus') ? 'true' : undefined"
             :aria-describedby="errorFor('adoptionStatus') ? 'f-adoption-status-error' : undefined"
             :options="[{ value: '', label: '请人工确认', disabled: true }, { value: 'available', label: '可领养' }, { value: 'adopted', label: '已领养' }]"
+            @update:model-value="setAdoptionStatus"
           />
-          <p class="field__hint">已发布的角色改为「已领养」并保存后，会退出首页「当前领养」和领养目录。</p>
+          <p class="field__hint">改为「已领养」会自动关闭目录展示开关，可手动重新开启。</p>
           <p v-if="errorFor('adoptionStatus')" id="f-adoption-status-error" class="field__error">{{ errorFor('adoptionStatus') }}</p>
         </div>
 
+        <div class="field">
+          <label class="checkbox">
+            <input
+              v-model="form.showInAdoptions"
+              class="checkbox__input"
+              type="checkbox"
+              role="switch"
+              :disabled="disabled"
+              aria-describedby="f-adoption-catalog-hint"
+            >
+            <span>在设定领养页面展示</span>
+          </label>
+          <p id="f-adoption-catalog-hint" class="field__hint">保存后生效，仅控制已发布角色在设定领养目录中的展示。</p>
+        </div>
         <div class="field">
           <label class="field__label" for="f-price">价格（人民币元）</label>
           <input

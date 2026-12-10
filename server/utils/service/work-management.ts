@@ -57,6 +57,7 @@ interface AdoptionCoverInput {
 
 interface WorkRow {
   adoptionStatus: 'available' | 'adopted' | null
+  showInAdoptions: number
   artist: string | null
   characterName: string
   featured: number
@@ -82,6 +83,7 @@ const selectWork = `
     id, version, slug, character_name AS characterName,
     species, purpose,
     adoption_status AS adoptionStatus, artist,
+    COALESCE(show_in_adoptions, adoption_status = 'available', 0) AS showInAdoptions,
     price_amount_minor AS priceAmountMinor,
     price_currency AS priceCurrency,
     publication_status AS publicationStatus,
@@ -247,6 +249,7 @@ function managedWork(
     ? {
         ...base,
         adoptionStatus: row.adoptionStatus,
+        showInAdoptions: Boolean(row.showInAdoptions),
         artist: row.artist,
         adoptionCover: adoptionCover(sqlite, row.id),
         designSheet: designSheet(sqlite, row.id),
@@ -526,10 +529,10 @@ export function createManagedWork(
     sqlite.transaction(() => {
       sqlite.prepare(`
         INSERT INTO works (
-          id, slug, character_name, species, purpose, adoption_status, artist,
+          id, slug, character_name, species, purpose, adoption_status, show_in_adoptions, artist,
           price_amount_minor, price_currency,
           publication_status, sort_order, featured, image_composition_version, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, 0, 1, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, 0, 1, ?, ?)
       `).run(
         id,
         input.slug,
@@ -537,6 +540,7 @@ export function createManagedWork(
         input.species,
         input.purpose,
         input.purpose === 'adoption' ? input.adoptionStatus : null,
+        input.purpose === 'adoption' ? Number(input.showInAdoptions ?? (input.adoptionStatus === 'available')) : null,
         input.purpose === 'adoption' ? input.artist ?? null : null,
         input.purpose === 'adoption' ? input.priceCnyMinor : null,
         input.purpose === 'adoption' && input.priceCnyMinor !== null
@@ -588,13 +592,26 @@ export function updateManagedWork(
       assertNoWorkOperation(sqlite, id)
       const featuredIds = featuredIdsForMembership(sqlite, id, input.featured)
       const sortOrder = input.featured ? featuredIds.indexOf(id) : 0
+      let showInAdoptions: number | null = null
+      let catalogOnlyEdit = false
+      if (input.purpose === 'adoption') {
+        const enteringAdopted = input.adoptionStatus === 'adopted' && current.adoptionStatus !== 'adopted'
+        const previous = current.adoptionStatus === null ? input.adoptionStatus === 'available' : Boolean(current.showInAdoptions)
+        showInAdoptions = Number(input.showInAdoptions ?? (!enteringAdopted && previous))
+        // 首页当前领养按 updated_at 排序。只切换目录展示时保留原顺序。
+        catalogOnlyEdit = showInAdoptions !== current.showInAdoptions
+          && input.adoptionStatus === current.adoptionStatus && input.slug === current.slug
+          && input.characterName === current.characterName && input.species === current.species
+          && (input.artist === undefined || input.artist === current.artist)
+          && input.priceCnyMinor === current.priceAmountMinor && input.featured === Boolean(current.featured)
+      }
       const result = sqlite.prepare(`
         UPDATE works
         SET slug = ?, character_name = ?, species = ?, purpose = ?,
-            adoption_status = ?, artist = ?,
+            adoption_status = ?, show_in_adoptions = ?, artist = ?,
             price_amount_minor = ?, price_currency = ?,
             sort_order = ?, featured = ?,
-            version = version + 1, updated_at = ?
+            version = version + 1, updated_at = CASE WHEN ? THEN updated_at ELSE ? END
         WHERE id = ? AND version = ?
       `).run(
         input.slug,
@@ -602,6 +619,7 @@ export function updateManagedWork(
         input.species,
         input.purpose,
         input.purpose === 'adoption' ? input.adoptionStatus : null,
+        showInAdoptions,
         input.purpose === 'adoption' ? (input.artist === undefined ? current.artist : input.artist) : null,
         input.purpose === 'adoption' ? input.priceCnyMinor : null,
         input.purpose === 'adoption' && input.priceCnyMinor !== null
@@ -609,6 +627,7 @@ export function updateManagedWork(
           : null,
         sortOrder,
         input.featured ? 1 : 0,
+        Number(catalogOnlyEdit),
         now,
         id,
         expectedVersion,

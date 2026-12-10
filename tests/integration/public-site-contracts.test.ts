@@ -520,14 +520,15 @@ describe('T19/T20 public repository contracts', () => {
     for (const status of ['available', 'adopted']) {
       for (const artist of [null, '测试画师']) {
         for (const price of [null, 880050]) {
-          sqlite.prepare("UPDATE works SET artist = ?, price_amount_minor = ?, price_currency = ?, adoption_status = ? WHERE slug = 'r13-projection'")
+          sqlite.prepare("UPDATE works SET artist = ?, price_amount_minor = ?, price_currency = ?, adoption_status = ?, show_in_adoptions = 1 WHERE slug = 'r13-projection'")
             .run(artist, price, price === null ? null : 'CNY', status)
           const detail = repository.getWorkBySlug('r13-projection')!
           expect(detail.adoption).toEqual({ adoptionStatus: status, priceCnyMinor: price, ...(artist ? { artist } : {}) })
           const adoptions = repository.listAdoptions()
           expect(JSON.stringify(adoptions)).not.toMatch(/"(?:price|minorUnits|priceCnyMinor)"/u)
-          if (status === 'available') expect(adoptions.items[0]?.work.artist).toBe(artist ?? undefined)
-          else expect(adoptions.items).toHaveLength(0)
+          expect(adoptions.items).toHaveLength(1)
+          expect(adoptions.items[0]?.work.adoptionStatus).toBe(status)
+          expect(adoptions.items[0]?.work.artist).toBe(artist ?? undefined)
           for (const data of [repository.listWorks(), repository.listFeaturedWorks(), repository.getHomeAggregate()]) {
             expect(JSON.stringify(data)).not.toMatch(/"(?:artist|price|minorUnits|priceCnyMinor)"/u)
           }

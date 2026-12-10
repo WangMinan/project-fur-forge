@@ -12,6 +12,7 @@ export { PUBLIC_FEATURED_LIMIT }
 export interface WorkBasicsForm {
   artist: string
   adoptionStatus: AdoptionStatus | ''
+  showInAdoptions: boolean
   characterName: string
   featured: boolean
   priceYuan: string
@@ -35,6 +36,7 @@ export function emptyWorkForm(): WorkBasicsForm {
   return {
     artist: '',
     adoptionStatus: '',
+    showInAdoptions: true,
     characterName: '',
     featured: false,
     priceYuan: '',
@@ -49,6 +51,7 @@ export function workFormFromDto(dto: ManagedWorkDto): WorkBasicsForm {
   return {
     artist: adoption?.artist ?? '',
     adoptionStatus: adoption?.adoptionStatus ?? '',
+    showInAdoptions: adoption?.showInAdoptions ?? true,
     characterName: dto.characterName,
     featured: dto.featured,
     priceYuan: adoption?.priceCnyMinor != null
@@ -105,6 +108,7 @@ export function toWorkFieldsPayload(form: WorkBasicsForm): WorkFields {
       ...base,
       purpose: 'adoption',
       adoptionStatus: form.adoptionStatus,
+      showInAdoptions: form.showInAdoptions,
       artist: form.artist.trim() || null,
       priceCnyMinor: parseCnyYuanInput(form.priceYuan).minorUnits ?? null,
     }
@@ -127,6 +131,7 @@ export function workFormSnapshot(form: WorkBasicsForm) {
   return JSON.stringify({
     ...base,
     adoptionStatus: form.adoptionStatus,
+    showInAdoptions: form.showInAdoptions,
     artist: form.artist.trim() || null,
     priceCnyMinor: price.error ? form.priceYuan.trim() : price.minorUnits ?? null,
   })

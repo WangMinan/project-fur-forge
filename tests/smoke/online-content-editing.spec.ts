@@ -3,6 +3,41 @@ import { adminBaseURL, E2E_DATABASE_FILE, loginAsAdmin, publicBaseURL } from '..
 import { openFixtureDatabase } from '../e2e/helpers/fixture-db'
 import { seedHeroCollections, seedPublicCatalog } from '../e2e/helpers/public-catalog'
 
+test('adoption directory switch saves online and allows an adopted card to return', async ({ page, context }) => {
+  await loginAsAdmin(page)
+  const slug = 'e2e-public-adoption-switch'
+  await seedPublicCatalog(page, [{
+    slug, characterName: '松果', purpose: 'adoption', adoptionStatus: 'available',
+    photos: [], designSheet: { alt: '松果设定图' },
+  }])
+  const catalog = await context.newPage()
+  await catalog.goto(`${publicBaseURL}/adoptions`)
+  const card = catalog.locator(`[data-work-slug="${slug}"]`)
+  await expect(card).toContainText('可领养')
+  const id = (await (await catalog.request.get(`${publicBaseURL}/api/public/v1/works/${slug}`)).json()).data.work.id
+  await page.goto(`${adminBaseURL}/admin/works/${id}`)
+  const toggle = page.getByRole('switch', { name: '在设定领养页面展示' })
+  const save = page.getByRole('button', { name: '保存修改', exact: true })
+  await expect(toggle).toBeChecked()
+  await page.getByRole('combobox', { name: /领养状态/u }).click()
+  await page.getByRole('option', { name: '已领养', exact: true }).click()
+  await expect(toggle).not.toBeChecked()
+  await save.click()
+  await expect(save).toBeDisabled()
+  await catalog.reload()
+  await expect(card).toHaveCount(0)
+
+  await toggle.check()
+  await save.click()
+  await expect(save).toBeDisabled()
+  await page.reload()
+  await expect(toggle).toBeChecked()
+  await catalog.reload()
+  await expect(card).toContainText('已领养')
+  await card.click()
+  await expect(catalog.getByTestId('adoption-detail-status')).toHaveText('已领养')
+})
+
 test('published work text saves without unpublishing, while image controls stay locked', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   const errors: string[] = []
