@@ -82,6 +82,7 @@ test('public language SSR, preference, contact branches and responsive switcher'
     await expect(english.getByRole('heading', { name: '关于我们', exact: true })).toBeVisible()
     await english.getByRole('button', { name: '选择语言', exact: true }).click()
     await english.getByRole('button', { name: 'English', exact: false }).click()
+    await expect(english.locator('html')).toHaveAttribute('lang', 'en')
     await english.goto(`${publicBaseURL}/commission/apply`)
     await expect(english.getByRole('heading', { name: 'Commission enquiries' })).toBeVisible()
     await expect(english.locator('form')).toHaveCount(0)
@@ -153,6 +154,28 @@ test('public language SSR, preference, contact branches and responsive switcher'
   finally { await context.close() }
 })
 
+test('初次水合沿用服务端语言，即使页面请求发出后语言 Cookie 已变化', async ({ page, context }) => {
+  const mismatches: string[] = []
+  page.on('console', (message) => {
+    if (/hydration/iu.test(message.text())) mismatches.push(message.text())
+  })
+  const url = `${publicBaseURL}/commission/apply`
+  await context.addCookies([{ name: 'site-language', value: 'zh-CN', url: publicBaseURL }])
+  await page.route(url, async (route) => {
+    const response = await route.fetch()
+    expect(await response.text()).toContain('lang="zh-CN"')
+    await context.addCookies([{ name: 'site-language', value: 'en', url: publicBaseURL }])
+    const headers = response.headers()
+    delete headers['set-cookie']
+    await route.fulfill({ response, headers })
+  }, { times: 1 })
+
+  await page.goto(url)
+  await expect(page.getByRole('button', { name: '选择语言' })).toBeEnabled()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await expect(page.getByRole('heading', { name: '提交委托申请', level: 1 })).toBeVisible()
+  expect(mismatches).toEqual([])
+})
 
 test('language hover and touch toggles, English commission title stays inside its column', async ({ page, browser }) => {
   test.setTimeout(120_000)
