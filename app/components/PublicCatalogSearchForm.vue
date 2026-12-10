@@ -73,6 +73,7 @@ defineExpose({
   --search-submit-size: 2.75rem;
   position: relative;
   width: 100%;
+  height: 2.75rem;
   margin-inline-start: auto;
   overflow: clip;
   background: var(--public-bg-primary);
@@ -84,7 +85,8 @@ defineExpose({
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 2.75rem;
+  height: 100%;
+  min-height: 0;
   padding: var(--space-2) var(--space-3);
   padding-inline-end: calc(var(--search-submit-size) + var(--space-2));
   color: var(--public-text-primary);
@@ -118,6 +120,8 @@ defineExpose({
   display: grid;
   place-items: center;
   width: var(--search-submit-size);
+  height: 100%;
+  min-height: 0;
   padding: 0;
   border-radius: 0 calc(var(--radius-ui) - 1px) calc(var(--radius-ui) - 1px) 0;
 }
@@ -138,6 +142,8 @@ defineExpose({
   position: absolute;
   inset: 0 var(--search-submit-size) 0 auto;
   width: var(--search-submit-size);
+  height: 100%;
+  min-height: 0;
   color: var(--public-text-secondary);
 }
 

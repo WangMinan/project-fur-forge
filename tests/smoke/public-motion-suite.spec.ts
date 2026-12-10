@@ -117,8 +117,23 @@ test('作品与领养目录搜索筛选与清除复用同一列表容器以支�
       ;(window as Window & { __catalogGridRef?: Element | null }).__catalogGridRef = document.querySelector(selector)
     }, catalog.gridSelector)
 
+    const gridBeforeOpen = await page.locator(catalog.gridSelector).boundingBox()
+    expect(gridBeforeOpen).not.toBeNull()
+
     await page.locator('.catalog-search__trigger').click()
     const searchbox = page.getByRole('searchbox')
+    await expect(searchbox).toBeVisible()
+    const gridAfterOpen = await page.locator(catalog.gridSelector).boundingBox()
+    expect(gridAfterOpen).not.toBeNull()
+    expect(Math.abs(gridAfterOpen!.y - gridBeforeOpen!.y)).toBeLessThanOrEqual(0.5)
+
+    // 收起与再次展开搜索框均不得引起下方列表垂直抖动。
+    await page.locator('.catalog-search__trigger').click()
+    const gridAfterClose = await page.locator(catalog.gridSelector).boundingBox()
+    expect(gridAfterClose).not.toBeNull()
+    expect(Math.abs(gridAfterClose!.y - gridBeforeOpen!.y)).toBeLessThanOrEqual(0.5)
+
+    await page.locator('.catalog-search__trigger').click()
     await searchbox.fill('星尘')
     await searchbox.press('Enter')
 
