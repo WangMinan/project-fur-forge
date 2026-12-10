@@ -142,6 +142,7 @@
   --public-content-article: 52rem;
   --public-content-wide: 90rem;
   --public-dropdown-width: 10rem;
+  --public-dropdown-enter-offset: -0.25rem;
   --public-page-padding-mobile: 1rem;
   --public-page-padding-tablet: 1.5rem;
   --public-page-padding-desktop: clamp(2rem, 4vw, 4.5rem);
@@ -207,6 +208,8 @@
   --motion-duration-media: 720ms;
   --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-ease-playful: cubic-bezier(0.2, 1.16, 0.32, 1);
+  /* UI Moments Originals spring timing (MIT), https://github.com/guanmo-ai/ui-moments. */
+  --motion-ease-spring: cubic-bezier(0.3, 1.45, 0.5, 1);
   --motion-ease-linear-progress: linear;
   --distance-subtle: 0.75rem;
 
@@ -455,6 +458,33 @@ textarea {
   .public-media-next-leave-active,
   .public-media-prev-enter-active,
   .public-media-prev-leave-active {
+    transition: none;
+  }
+}
+
+.public-sliding-underline {
+  /* Stagger the two edges without letting either overshoot its target. */
+  --underline-leading: 125ms cubic-bezier(0.18, 0.92, 0.34, 1);
+  --underline-trailing: 260ms cubic-bezier(0.3, 0.68, 0.5, 1) 35ms;
+  position: absolute;
+  right: calc(var(--underline-right) + var(--underline-inset, 0px));
+  bottom: var(--underline-bottom, 0px);
+  left: calc(var(--underline-left) + var(--underline-inset, 0px));
+  height: 2px;
+  background: currentcolor;
+  pointer-events: none;
+}
+
+.public-sliding-underline[data-direction='right'] {
+  transition: left var(--underline-trailing), right var(--underline-leading);
+}
+
+.public-sliding-underline[data-direction='left'] {
+  transition: left var(--underline-leading), right var(--underline-trailing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-sliding-underline[data-direction] {
     transition: none;
   }
 }

@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import { useAutoAnimate } from '@formkit/auto-animate/vue'
 import { publicWorkListResponseSchema } from '~~/shared/schemas/public-content'
 const { t } = usePublicI18n()
+const [worksGrid] = useAutoAnimate<HTMLUListElement>({
+  duration: 240,
+  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+})
 
 /**
  * T20 作品列表：SSR 消费 /api/public/v1/works。
@@ -98,12 +103,12 @@ usePublicCatalogSeo(list)
     </section>
 
     <div class="works-page__content">
-      <PublicEmptyState v-if="status === 'pending'" :title="t('ui.catalogLoading')" role="status" aria-busy="true" />
+      <PublicEmptyState v-if="status === 'pending' && items.length === 0" :title="t('ui.catalogLoading')" role="status" aria-busy="true" />
       <PublicEmptyState v-else-if="listError" :title="t('ui.catalogFailed')" role="alert">
         <PublicAction @click="refresh()">{{ t('ui.retry') }}</PublicAction>
       </PublicEmptyState>
       <template v-else-if="items.length > 0">
-        <ul class="works-grid">
+        <ul ref="worksGrid" class="works-grid" :aria-busy="status === 'pending' || undefined">
           <li
             v-for="work in items"
             :key="work.work.id"
@@ -138,9 +143,7 @@ usePublicCatalogSeo(list)
       </PublicEmptyState>
 
       <PublicEmptyState v-else-if="emptyKind === 'search-no-match'" :title="t('ui.noMatch')">
-        <PublicAction :to="clearSearchHref" variant="secondary">
-          {{ t('ui.clearSearch') }}
-        </PublicAction>
+        <PublicAction :to="clearSearchHref" variant="secondary">{{ t('ui.clearSearch') }}</PublicAction>
       </PublicEmptyState>
 
       <!-- 无匹配与参数非法对访客是同一件事：这套条件下没有作品。 -->

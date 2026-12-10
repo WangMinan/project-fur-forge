@@ -707,7 +707,7 @@ test('目录刷新失败显示可恢复错误，无领养内容时突出浏览�
     await page.waitForFunction(() => Boolean((document.querySelector('#__nuxt') as Element & { __vue_app__?: unknown })?.__vue_app__))
     const endpoint = `**/api/public/v1${path}*`
     await page.route(endpoint, route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
-    await page.getByRole('link', { name: '清除', exact: true }).click()
+    await page.getByRole('search').getByRole('link', { name: '清除搜索', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('角色列表加载失败')
     await expect(page.getByText('作品正在整理中。')).toHaveCount(0)
     await expect(page.getByText('当前没有可领养的角色')).toHaveCount(0)

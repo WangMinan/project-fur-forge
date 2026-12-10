@@ -123,6 +123,86 @@ test('shared select supports keyboard, dismissal, numeric pagination and require
   expect(errors).toEqual([])
 })
 
+test('desktop nav underline stretches in either direction and settles without overshoot', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(publicBaseURL)
+  const line = page.locator('.public-header__nav-line')
+  await expect(line).toBeVisible()
+
+  for (const [href, direction] of [['/works', 'right'], ['/', 'left']] as const) {
+    await page.locator(`[data-nav-href="${href}"] .public-header__link`).hover()
+    await expect(line).toHaveAttribute('data-direction', direction)
+    const frames = await line.evaluate((element) => {
+      const transitions = element.getAnimations().filter(animation =>
+        animation instanceof CSSTransition && ['left', 'right'].includes(animation.transitionProperty),
+      )
+      if (transitions.length !== 2) throw new Error('Expected separate left and right transitions.')
+      for (const transition of transitions) transition.pause()
+      const endTime = Math.max(...transitions.map(transition => transition.effect!.getComputedTiming().endTime))
+      return Array.from({ length: 41 }, (_, index) => {
+        for (const transition of transitions) transition.currentTime = endTime * index / 40
+        const { left, right, width } = element.getBoundingClientRect()
+        return { left, right, width }
+      })
+    })
+    const first = frames[0]!
+    const last = frames.at(-1)!
+    const sign = direction === 'right' ? 1 : -1
+    expect(Math.max(...frames.map(frame => frame.width))).toBeGreaterThan(Math.max(first.width, last.width) + 5)
+    for (const [index, frame] of frames.slice(1).entries()) {
+      const previous = frames[index]!
+      expect(sign * (frame.left - previous.left)).toBeGreaterThanOrEqual(-0.1)
+      expect(sign * (frame.right - previous.right)).toBeGreaterThanOrEqual(-0.1)
+    }
+  }
+})
+
+test('public catalog page numbers share the underline and remain real links', async ({ page, browser }) => {
+  await seedPublicCatalog(page, Array.from({ length: 13 }, (_, index) => ({
+    slug: `e2e-public-page-motion-${index}` as const,
+    characterName: `册页 ${index}`,
+    purpose: 'adoption' as const,
+    adoptionStatus: 'available' as const,
+    adoptionCover: { alt: '横版领养封面', width: 2400, height: 1667 },
+    photos: [{ alt: '出厂照' }],
+  })))
+
+  for (const path of ['works', 'adoptions']) {
+    await page.goto(`${publicBaseURL}/${path}`)
+    const numbers = page.locator('.pagination__list')
+    const line = numbers.locator('.pagination__underline')
+    const next = numbers.locator('a[data-page-number="2"]')
+    await expect(line).toBeVisible()
+    await next.hover()
+    await expect(line).toHaveAttribute('data-direction', 'right')
+    await expect(numbers.locator('[aria-current="page"]')).toHaveText('1')
+    await next.click()
+    await expect(page).toHaveURL(/page=2/u)
+    await expect(numbers.locator('[aria-current="page"]')).toHaveText('2')
+    await expect(line).toBeVisible()
+    await page.mouse.move(0, 0)
+    await page.keyboard.press('Tab')
+    await numbers.locator('a[data-page-number="1"]').focus()
+    await expect(line).toHaveAttribute('data-direction', 'left')
+  }
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  try {
+    await mobile.goto(`${publicBaseURL}/adoptions`)
+    const next = mobile.locator('.pagination__list a[data-page-number="2"]')
+    const line = mobile.locator('.pagination__underline')
+    await expect(line).toBeVisible()
+    await next.dispatchEvent('pointerdown', { pointerType: 'touch' })
+    await expect(line).toHaveAttribute('data-direction', 'right')
+    await next.tap()
+    await expect(mobile.locator('.pagination__page[aria-current="page"]')).toHaveText('2')
+    expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  }
+  finally {
+    await mobile.close()
+  }
+})
+
 test('public actions and media share radius across locales and viewports', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   await seedPublicCatalog(page, [{ slug: 'e2e-public-controls-gallery', characterName: '圆角验收', purpose: 'adoption', adoptionStatus: 'available', photos: [{ alt: '正面' }, { alt: '侧面' }], adoptionCover: { alt: '横图', width: 1920, height: 1080 } }])
@@ -141,8 +221,15 @@ test('public actions and media share radius across locales and viewports', async
     await page.goto(`${publicBaseURL}/adoptions`)
     await hydrated(page)
     await expect(page.getByText('搜索角色', { exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: '搜索', exact: true })).toHaveCSS('border-radius', '12px')
-    await expect(page.getByRole('searchbox')).toHaveCSS('border-radius', '12px')
+    const searchTrigger = page.locator('.catalog-search__trigger')
+    await expect(searchTrigger).toHaveCSS('border-radius', '12px')
+    await searchTrigger.click()
+    const searchField = page.locator('.catalog-search-fields').filter({ has: page.getByRole('searchbox') })
+    await expect(searchField).toHaveCSS('border-radius', '12px')
+    const searchSubmit = searchField.getByRole('button', { name: '搜索', exact: true })
+    await expect(searchSubmit).toHaveCSS('border-radius', '0px 11px 11px 0px')
+    await expect(searchSubmit).toHaveCSS('padding', '0px')
+    await expect(searchSubmit.locator('svg')).toHaveCSS('width', '16px')
     await page.goto(`${publicBaseURL}/works/e2e-public-controls-gallery`)
     await hydrated(page)
     await expect(page.locator('.work-gallery__thumb').first()).toHaveCSS('border-radius', '12px')
