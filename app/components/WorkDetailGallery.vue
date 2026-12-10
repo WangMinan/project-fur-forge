@@ -30,12 +30,14 @@ const thumbsRef = useTemplateRef<HTMLElement>('thumbs')
 const thumbGroupId = useId()
 const thumbFrameId = `work-gallery-thumb-frame-${thumbGroupId}`
 const prefersReducedMotion = shallowRef(false)
+const lightboxLoadFailed = shallowRef(false)
 let reducedMotionQuery: MediaQueryList | null = null
 let pointerStart: { pointerId: number, x: number, y: number } | null = null
 let suppressNextClick = false
 let suppressClickTimer: ReturnType<typeof setTimeout> | null = null
 let activeLightbox: PhotoSwipe | null = null
 let lightboxOpening = false
+let lightboxGeneration = 0
 
 const thumbFrameTransition = computed(() => (
   prefersReducedMotion.value
@@ -62,6 +64,7 @@ function clearSuppressedClick() {
 }
 
 function onPointerDown(event: PointerEvent) {
+  clearSuppressedClick()
   pointerStart = event.isPrimary && event.pointerType === 'touch' && props.gallery.length > 1
     ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
     : null
@@ -133,7 +136,9 @@ function buildLightboxSlides(): SlideData[] {
 
 async function openLightbox(restoreEl?: HTMLElement | null) {
   if (lightboxOpening || activeLightbox || props.gallery.length === 0) return
+  const generation = lightboxGeneration
   lightboxOpening = true
+  lightboxLoadFailed.value = false
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const returnFocusTarget = restoreEl ?? null
   try {
@@ -141,6 +146,7 @@ async function openLightbox(restoreEl?: HTMLElement | null) {
       import('photoswipe'),
       import('photoswipe/style.css'),
     ])
+    if (generation !== lightboxGeneration || !stageRef.value?.isConnected) return
     const pswp = new PhotoSwipeCtor({
       dataSource: buildLightboxSlides(),
       index: activeIndex.value,
@@ -151,6 +157,7 @@ async function openLightbox(restoreEl?: HTMLElement | null) {
       closeOnVerticalDrag: true,
       escKey: true,
       arrowKeys: true,
+      returnFocus: false,
       showAnimationDuration: reduceMotion ? 0 : 300,
       hideAnimationDuration: reduceMotion ? 0 : 260,
       zoomAnimationDuration: reduceMotion ? 0 : 260,
@@ -161,13 +168,17 @@ async function openLightbox(restoreEl?: HTMLElement | null) {
       arrowNextTitle: t('ui.nextImage'),
       errorMsg: t('ui.lightboxLoadError'),
     })
-    pswp.addFilter('thumbBounds', (_bounds, _itemData, index) => getStageThumbBounds(index)!)
+    const openingBounds = getStageThumbBounds(activeIndex.value)
+    if (openingBounds) {
+      pswp.addFilter('thumbBounds', (bounds, _itemData, index) => getStageThumbBounds(index) ?? bounds ?? openingBounds)
+    }
     pswp.on('change', () => {
       if (pswp.currIndex !== activeIndex.value && pswp.currIndex >= 0 && pswp.currIndex < props.gallery.length) {
         activeIndex.value = pswp.currIndex
       }
     })
     pswp.on('destroy', () => {
+      if (activeLightbox !== pswp) return
       activeLightbox = null
       if (returnFocusTarget?.isConnected) {
         returnFocusTarget.focus({ preventScroll: true })
@@ -176,9 +187,23 @@ async function openLightbox(restoreEl?: HTMLElement | null) {
     activeLightbox = pswp
     pswp.init()
   }
-  finally {
-    lightboxOpening = false
+  catch {
+    if (generation !== lightboxGeneration) return
+    activeLightbox?.destroy()
+    lightboxLoadFailed.value = true
   }
+  finally {
+    if (generation === lightboxGeneration) lightboxOpening = false
+  }
+}
+
+function resetLightbox() {
+  lightboxGeneration += 1
+  lightboxOpening = false
+  lightboxLoadFailed.value = false
+  const lightbox = activeLightbox
+  activeLightbox = null
+  lightbox?.destroy()
 }
 
 function onStageClick(event: MouseEvent) {
@@ -214,8 +239,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   reducedMotionQuery?.removeEventListener('change', updateReducedMotion)
   clearSuppressedClick()
-  activeLightbox?.destroy()
-  activeLightbox = null
+  resetLightbox()
   window.removeEventListener('resize', revealActiveThumbnail)
 })
 
@@ -227,6 +251,7 @@ const galleryIdentity = computed(() =>
   props.gallery.map(item => item.assetId).join('|'))
 
 watch(galleryIdentity, () => {
+  resetLightbox()
   activeIndex.value = initialIndex()
 })
 
@@ -306,6 +331,9 @@ const activeImageStyle = computed(() => {
           <path d="m20 20-3.5-3.5M11 8v6M8 11h6" />
         </svg>
       </button>
+      <p v-if="lightboxLoadFailed" class="work-gallery__zoom-error" role="status">
+        {{ t('ui.lightboxLoadError') }}
+      </p>
     </div>
 
     <MotionConfig v-if="gallery.length > 1" reduced-motion="user">
@@ -393,6 +421,19 @@ const activeImageStyle = computed(() => {
 .work-gallery__zoom-btn:hover {
   opacity: 1;
   background: rgb(17 20 25 / 0.78);
+}
+
+.work-gallery__zoom-error {
+  position: absolute;
+  right: var(--space-3);
+  bottom: calc(2.75rem + 2 * var(--space-3));
+  z-index: 3;
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-ui);
+  color: var(--public-text-primary);
+  background: var(--public-bg-primary);
+  font-size: var(--font-size-sm);
 }
 
 .work-gallery__zoom-btn:active {

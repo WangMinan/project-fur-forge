@@ -92,6 +92,28 @@ test('作品详情支持 PhotoSwipe 点图放大、与滑动切图无冲突及 m
   expect(errors).toEqual([])
 })
 
+test('图库放大模块加载失败时保留主图并报告状态', async ({ page }) => {
+  await seedPublicCatalog(page, [{
+    slug: 'e2e-public-lightbox-load-failure',
+    characterName: '图库回退',
+    photos: [{ alt: '公开主图' }],
+  }])
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto(`${publicBaseURL}/works/e2e-public-lightbox-load-failure`)
+  await hydrated(page)
+  await page.route('**/_nuxt/**', route => (
+    route.request().resourceType() === 'script' ? route.abort() : route.continue()
+  ))
+
+  const gallery = page.getByTestId('work-gallery')
+  await gallery.getByRole('button').press('Enter')
+  await expect(gallery.getByRole('status')).toHaveText('图片暂时无法加载')
+  await expect(gallery.getByRole('img', { name: '公开主图' })).toBeVisible()
+  await expect(page.locator('.pswp--open')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('作品与领养目录搜索筛选与清除复用同一列表容器以支持 AutoAnimate 补位', async ({ page }) => {
   test.setTimeout(120_000)
   const errors: string[] = []
