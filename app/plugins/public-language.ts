@@ -10,12 +10,19 @@ export default defineNuxtPlugin({
   },
   hooks: {
     'i18n:beforeLocaleSwitch'(data) {
-      if (!import.meta.server || !data.initialSetup) return
+      if (!data.initialSetup) return
+      const nuxtApp = useNuxtApp()
+      const ssrLanguage = useState<'zh-CN' | 'en' | null>('public-ssr-language', () => null)
+      if (import.meta.client) {
+        // The language cookie can change between the document request and hydration.
+        if (nuxtApp.isHydrating && ssrLanguage.value) data.newLocale = ssrLanguage.value
+        return
+      }
       const event = useRequestEvent()!
-      const i18n = useNuxtApp().$i18n
+      const i18n = nuxtApp.$i18n
       const saved = i18n.getLocaleCookie()
       if (saved === 'en' || saved === 'zh-CN') {
-        data.newLocale = saved
+        ssrLanguage.value = data.newLocale = saved
         return
       }
       // The module matcher currently accepts q=0. Filter rejected/invalid ranges,
@@ -23,11 +30,11 @@ export default defineNuxtPlugin({
       const headers = event.headers
       const original = headers.get('accept-language')
       if (!original) {
-        data.newLocale = 'zh-CN'
+        ssrLanguage.value = data.newLocale = 'zh-CN'
         return
       }
       headers.set('accept-language', acceptedLanguageHeader(original))
-      try { data.newLocale = i18n.getBrowserLocale() === 'en' ? 'en' : 'zh-CN' }
+      try { ssrLanguage.value = data.newLocale = i18n.getBrowserLocale() === 'en' ? 'en' : 'zh-CN' }
       finally { headers.set('accept-language', original) }
     },
   },

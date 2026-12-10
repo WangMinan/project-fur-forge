@@ -473,6 +473,12 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/eslint/rewrite/tree/main/packages/plugin-kit#readme
 
+@formkit/auto-animate@0.11.0
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/formkit/auto-animate#readme
+
 @humanfs/core@0.19.2
 License: Apache-2.0
 Source class: pnpm-prod
@@ -1006,6 +1012,12 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/resolve
 
+@types/web-bluetooth@0.0.22
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/web-bluetooth
+
 @typescript-eslint/project-service@8.74.0
 License: MIT
 Source class: pnpm-prod
@@ -1209,6 +1221,24 @@ License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/vuejs/core/tree/main/packages/shared#readme
+
+@vueuse/core@15.1.0
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/vueuse/vueuse#readme
+
+@vueuse/metadata@15.1.0
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/vueuse/vueuse/tree/main/packages/metadata#readme
+
+@vueuse/shared@15.1.0
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/vueuse/vueuse/tree/main/packages/shared#readme
 
 Noto Serif SC@repository-asset
 License: OFL-1.1
@@ -2310,6 +2340,12 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://raw.org/article/rational-numbers-in-javascript/
 
+framer-motion@15.0.2
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/motiondivision/motion#readme
+
 fresh@2.0.0
 License: MIT
 Source class: pnpm-prod
@@ -2459,6 +2495,12 @@ License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/inspect-js/hasOwn#readme
+
+hey-listen@1.0.8
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/Popmotion/hey-listen#readme
 
 hookable@5.5.3
 License: MIT
@@ -3096,6 +3138,24 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: http://momentjs.com/timezone/
 
+motion-dom@15.0.2
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/motiondivision/motion#readme
+
+motion-utils@15.0.0
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/motiondivision/motion#readme
+
+motion-v@2.14.0
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/motiondivision/motion-vue
+
 mrmime@2.0.1
 License: MIT
 Source class: pnpm-prod
@@ -3472,6 +3532,12 @@ License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/unjs/perfect-debounce#readme
+
+photoswipe@5.4.4
+License: MIT
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://photoswipe.com
 
 picocolors@1.1.1
 License: ISC
