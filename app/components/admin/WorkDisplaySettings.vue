@@ -52,7 +52,7 @@ defineExpose({ save })
     <h2 id="display-settings-title" class="editor-card__title">领养图片展示</h2>
     <label for="adoption-cover-source">领养封面来源</label>
     <AdminSelect id="adoption-cover-source" v-model="values.adoptionCoverSource" :disabled="disabled || saving" :options="[{ value: 'auto', label: '自动选择（优先设定图）' }, { value: 'adoption_cover', label: '使用横版封面' }, { value: 'design_sheet', label: '使用设定图' }]" />
-    <p>角色开放领养时，首页「当前领养」和领养目录使用此来源。</p>
+    <p>首页「当前领养」和设定领养目录使用此来源展示角色。</p>
     <figure v-if="preview">
       <img :src="adminMediaPreviewUrl(preview.assetId, 320)" :alt="preview.alt || '所选封面来源预览'" width="160" height="120">
       <figcaption>所选来源预览 · {{ preview.alt || '尚未填写图片说明' }}</figcaption>

@@ -17,13 +17,9 @@ const props = defineProps<{
   available: boolean
 }>()
 
-const visibleAdoptions = computed(() => props.adoptions
-  .filter(item => item.work.adoptionStatus === 'available')
-  .slice(0, 3),
-)
 const activeIndex = shallowRef(0)
-const hasMultipleAdoptions = computed(() => visibleAdoptions.value.length > 1)
-const currentAdoption = computed(() => visibleAdoptions.value[activeIndex.value] ?? null)
+const hasMultipleAdoptions = computed(() => props.adoptions.length > 1)
+const currentAdoption = computed(() => props.adoptions[activeIndex.value] ?? null)
 
 const rootRef = useTemplateRef<HTMLElement>('root')
 const mediaRef = useTemplateRef<HTMLElement>('media')
@@ -51,7 +47,7 @@ const { reduceMotion, restart: restartAutoplay } = useCarouselPlayback({
 let recordAnimations: Animation[] = []
 
 watch(
-  () => visibleAdoptions.value.map(item => item.work.slug).join('|'),
+  () => props.adoptions.map(item => item.work.slug).join('|'),
   () => {
     activeIndex.value = 0
     restartAutoplay()
@@ -85,7 +81,7 @@ function setAdoption(
 ) {
   if (
     index < 0
-    || index >= visibleAdoptions.value.length
+    || index >= props.adoptions.length
     || index === activeIndex.value
   ) {
     return
@@ -104,14 +100,14 @@ function selectAdoption(index: number) {
 }
 
 function selectPreviousAdoption(intent: 'autoplay' | 'pointer' = 'pointer') {
-  const count = visibleAdoptions.value.length
+  const count = props.adoptions.length
   if (count > 1) {
     setAdoption(prevSlideIndex(activeIndex.value, count), 'prev', intent)
   }
 }
 
 function selectNextAdoption(intent: 'autoplay' | 'pointer' = 'pointer') {
-  const count = visibleAdoptions.value.length
+  const count = props.adoptions.length
   if (count > 1) {
     setAdoption(nextSlideIndex(activeIndex.value, count), 'next', intent)
   }
@@ -278,10 +274,10 @@ onBeforeUnmount(() => {
         class="home-adoption-poster__selector"
         :aria-label="t('ui.currentAdoptions')"
         data-testid="home-adoption-selector"
-        :style="{ gridTemplateColumns: `repeat(${visibleAdoptions.length}, minmax(0, 1fr))` }"
+        :style="{ gridTemplateColumns: `repeat(${adoptions.length}, minmax(0, 1fr))` }"
       >
         <button
-          v-for="(adoption, index) in visibleAdoptions"
+          v-for="(adoption, index) in adoptions"
           :key="adoption.work.id"
           class="home-adoption-poster__selector-item"
           :class="{ 'home-adoption-poster__selector-item--active': index === activeIndex }"
@@ -299,7 +295,7 @@ onBeforeUnmount(() => {
         <p class="home-adoption-poster__folio">
           <span>{{ t('ui.chooseCharacter') }}</span>
           <strong v-if="hasMultipleAdoptions">
-            {{ formatFolio(activeIndex) }} / {{ formatFolio(visibleAdoptions.length - 1) }}
+            {{ formatFolio(activeIndex) }} / {{ formatFolio(adoptions.length - 1) }}
           </strong>
         </p>
 
@@ -314,6 +310,10 @@ onBeforeUnmount(() => {
           <div>
             <dt class="home-adoption-poster__species-label">{{ t('ui.species') }}</dt>
             <dd class="home-adoption-poster__species">{{ currentAdoption.work.species }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('ui.adoptionStatus') }}</dt>
+            <dd>{{ currentAdoption.work.adoptionStatus === 'adopted' ? t('ui.adopted') : t('ui.available') }}</dd>
           </div>
         </dl>
 

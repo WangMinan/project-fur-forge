@@ -137,7 +137,7 @@ function errorFor(key: keyof WorkFormErrors) {
             <span>在设定领养页面展示</span>
           </label>
           <p id="f-adoption-catalog-hint" :class="errorFor('showInAdoptions') ? 'field__error' : 'field__hint'">
-            {{ hasAdoptionArtwork ? '保存后生效，仅控制已发布角色在设定领养目录中的展示。' : ADOPTION_CATALOG_MEDIA_HINT }}
+            {{ hasAdoptionArtwork ? '控制设定领养目录的展示。已领养角色开启后，也可在首页展示。' : ADOPTION_CATALOG_MEDIA_HINT }}
           </p>
         </div>
         <div class="field">

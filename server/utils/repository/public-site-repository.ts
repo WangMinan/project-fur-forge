@@ -266,7 +266,9 @@ function snapshot(
       showAdoptionCoverInDetail: Boolean(row.showAdoptionCoverInDetail), showDesignSheetInDetail: Boolean(row.showDesignSheetInDetail),
       ...(selected ? { adoptionSourceAssetId: selected.assetId } : {}),
       adoptionCatalog: row.showInAdoptions ? catalogCover : null,
-      homeAdoption: composed ? cardFor(selected, 'home-adoption') : selectedLegacy,
+      homeAdoption: adoption && (adoption.status === 'available' || row.showInAdoptions)
+        ? (composed ? cardFor(selected, 'home-adoption') : selectedLegacy)
+        : null,
       featuredSummary: featuredCard ? { ...summary, card: featuredCard } : null,
     })
   }
@@ -331,10 +333,8 @@ function homeAggregate(
   try {
     const entriesSnapshot = snapshot(sqlite, mediaBaseUrl, appEnv)
     featured = featuredEntries(entriesSnapshot).map(entry => entry.featuredSummary!)
-    // 首页与目录共用同一个领养 comparator；最多投影最新三件开放领养。
-    currentAdoptions = adoptionItems(entriesSnapshot, 'home')
-      .filter(item => item.work.adoptionStatus === 'available')
-      .slice(0, 3)
+    // 可领养优先，同状态按最近更新排序。
+    currentAdoptions = adoptionItems(entriesSnapshot, 'home').slice(0, 3)
   }
   catch (error) {
     featuredAvailable = false
@@ -372,9 +372,7 @@ function featuredEntries(entries: readonly SnapshotEntry[]) {
 function adoptionItems(entries: readonly SnapshotEntry[], placement: 'catalog' | 'home' = 'catalog') {
   return entries
     .filter((entry): entry is SnapshotEntry & { adoption: NonNullable<SnapshotEntry['adoption']> } => (
-      entry.adoption !== null && (placement === 'home'
-        ? entry.adoption.status === 'available' && Boolean(entry.homeAdoption)
-        : Boolean(entry.adoptionCatalog))
+      entry.adoption !== null && Boolean(placement === 'home' ? entry.homeAdoption : entry.adoptionCatalog)
     ))
     .toSorted(comparePublicAdoptions)
     .map((entry): PublicAdoptionListItemDto => publicAdoptionListItemDtoSchema.parse({
