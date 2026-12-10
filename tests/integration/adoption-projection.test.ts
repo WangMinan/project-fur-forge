@@ -137,7 +137,7 @@ describe('R3-D adoption public projection', () => {
     expect(repository.getHomeAggregate().currentAdoptions.items).toEqual([])
   })
 
-  it('saves directory visibility independently of home, works and publication', async () => {
+  it('applies directory visibility to adopted homepage entries and preserves the works listing', async () => {
     const id = '88888888-8888-4888-8888-888888888880'
     const fields = {
       slug: 'fox', characterName: '小狐', species: '犬科', purpose: 'adoption' as const,
@@ -154,12 +154,13 @@ describe('R3-D adoption public projection', () => {
     const adopted = { ...fields, adoptionStatus: 'adopted' as const }
     const changed = updateManagedWork(sqlite, id, visible.version, adopted)
     expect(changed).toMatchObject({ publicationStatus: 'published', showInAdoptions: false })
+    expect(repository.getHomeAggregate().currentAdoptions.items).toEqual([])
     const override = updateManagedWork(sqlite, id, changed.version, { ...adopted, showInAdoptions: true })
     updateManagedWork(sqlite, id, override.version, adopted)
     expect(repository.listAdoptions({ q: '小狐' })).toMatchObject({
       resultCount: 1, availableCount: 0, items: [{ work: { adoptionStatus: 'adopted' } }],
     })
-    expect(repository.getHomeAggregate().currentAdoptions.items).toEqual([])
+    expect(repository.getHomeAggregate().currentAdoptions.items).toMatchObject([{ work: { slug: 'fox', adoptionStatus: 'adopted' } }])
     expect(repository.listWorks()).toEqual(works)
     expect(repository.getWorkBySlug('fox')?.adoption?.adoptionStatus).toBe('adopted')
   })
@@ -326,7 +327,7 @@ describe('R3-D adoption public projection', () => {
     expect(repository.listWorks().items[0]?.card.assetId).toBe(photoId)
   })
 
-  it('projects at most the latest three available adoptions while keeping adopted works in featured', async () => {
+  it('prioritizes available characters in the three homepage slots and fills remaining slots with opted-in adoptions', async () => {
     await seedCompleteAdoption({
       id: '44444444-4444-4444-8444-444444444440',
       name: '栗子',
@@ -342,6 +343,9 @@ describe('R3-D adoption public projection', () => {
     const repository = createSqlitePublicSiteRepository(sqlite, MEDIA_BASE_URL)
     expect(repository.getHomeAggregate().currentAdoptions.items.map(item => item.work.slug))
       .toEqual(['chestnut'])
+    sqlite.prepare("UPDATE works SET show_in_adoptions=1 WHERE slug='pinecone'").run()
+    expect(repository.getHomeAggregate().currentAdoptions.items.map(item => item.work.slug))
+      .toEqual(['chestnut', 'pinecone'])
 
     await seedCompleteAdoption({
       id: '66666666-6666-4666-8666-666666666660',
@@ -350,7 +354,7 @@ describe('R3-D adoption public projection', () => {
       status: 'available',
     })
     expect(repository.getHomeAggregate().currentAdoptions.items.map(item => item.work.slug))
-      .toEqual(['chestnut', 'mint'])
+      .toEqual(['chestnut', 'mint', 'pinecone'])
 
     await seedCompleteAdoption({
       id: '77777777-7777-4777-8777-777777777770',
@@ -387,7 +391,7 @@ describe('R3-D adoption public projection', () => {
     expect(aggregate.featured.items.map(item => item.work.slug))
       .toContain('pinecone')
     expect(repository.listAdoptions().items.map(item => item.work.slug))
-      .toEqual(['mint', 'cloud', 'galaxy', 'chestnut'])
+      .toEqual(['mint', 'cloud', 'galaxy', 'chestnut', 'pinecone'])
     expect(serialized).not.toContain('adoptionMethod')
     expect(serialized).not.toContain('eventName')
     expect(serialized).not.toContain('eventTime')
