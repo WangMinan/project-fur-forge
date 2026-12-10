@@ -19,12 +19,16 @@ const props = withDefaults(defineProps<{
 
 const route = useRoute()
 const nuxtApp = useNuxtApp()
-const navOpen = ref(false)
-const languageOpen = shallowRef(false)
+const navOpen = useState('public-mobile-nav-open', () => false)
+const languageOpen = useState('public-language-menu-open', () => false)
 watch(navOpen, value => { if (value) languageOpen.value = false })
 const scrolled = shallowRef(false)
 const displayedPath = shallowRef(route.path)
 const expandedSubnav = shallowRef<string | null>(null)
+const navigation = useTemplateRef<HTMLElement>('navigation')
+const navLine = useTemplateRef<HTMLElement>('navLine')
+const hoveredHref = shallowRef<string>()
+const focusedHref = shallowRef<string>()
 watch(languageOpen, (value) => {
   if (value) { navOpen.value = false; expandedSubnav.value = null }
 })
@@ -55,7 +59,31 @@ const removePageLoadingEndHook = nuxtApp.hooks.hook('page:loading:end', () => {
 })
 
 function isActive(item: PublicNavItem) {
-  return route.path === item.href || item.children?.some(child => route.path === child.href)
+  if (route.path.startsWith('/works/')) {
+    return item.href === (route.query.from === 'adoptions' ? '/adoptions' : '/works')
+  }
+  return route.path === item.href
+    || (item.href !== '/' && route.path.startsWith(`${item.href}/`))
+    || item.children?.some(child => route.path === child.href)
+}
+
+const activeHref = computed(() => PUBLIC_NAV_ITEMS.find(isActive)?.href)
+const indicatorHref = computed(() => hoveredHref.value ?? focusedHref.value ?? activeHref.value)
+const { position: indicator, lineStyle } = useSlidingUnderline(navigation, navLine, () => `[data-nav-href="${indicatorHref.value}"]`)
+
+function previewNav(href: string, event: PointerEvent) {
+  if (event.pointerType !== 'touch' && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    hoveredHref.value = href
+  }
+}
+
+function onNavFocus(event: FocusEvent) {
+  const target = event.target as HTMLElement
+  focusedHref.value = target.matches(':focus-visible') ? target.closest<HTMLElement>('[data-nav-href]')?.dataset.navHref : undefined
+}
+
+function onNavBlur(event: FocusEvent) {
+  if (!navigation.value?.contains(event.relatedTarget as Node | null)) focusedHref.value = undefined
 }
 
 function toggleSubnav(href: string) {
@@ -100,7 +128,7 @@ onBeforeUnmount(() => {
     class="public-header"
     :class="{
       'public-header--overlay': overlay,
-      'public-header--scrolled': scrolled,
+      'public-header--scrolled': scrolled && !brandOnly,
       'public-header--nav-open': navOpen,
     }"
     data-testid="public-header"
@@ -121,15 +149,33 @@ onBeforeUnmount(() => {
       <span class="public-header__brand-sub">{{ PROJECT_ENGLISH_NAME }}</span>
     </NuxtLink>
 
-    <nav v-if="!brandOnly" class="public-header__nav" :aria-label="t('ui.mainNavigation')">
+    <nav
+      v-if="!brandOnly"
+      ref="navigation"
+      class="public-header__nav"
+      :aria-label="t('ui.mainNavigation')"
+      :data-indicator-ready="indicator ? '' : undefined"
+      @pointerleave="hoveredHref = undefined"
+      @focusin="onNavFocus"
+      @focusout="onNavBlur"
+    >
+      <span
+        ref="navLine"
+        class="public-header__nav-line public-sliding-underline"
+        aria-hidden="true"
+        :data-direction="indicator?.direction"
+        :style="lineStyle"
+      />
       <div
         v-for="item in PUBLIC_NAV_ITEMS"
         :key="item.href"
         class="public-header__nav-item"
+        :data-nav-href="item.href"
         :class="{
           'public-header__nav-item--active': isActive(item),
           'public-header__nav-item--expanded': expandedSubnav === item.href,
         }"
+        @pointerenter="previewNav(item.href, $event)"
         @keydown.esc.prevent.stop="closeSubnav(item.href, $event)"
       >
         <button
@@ -240,14 +286,26 @@ onBeforeUnmount(() => {
 
 .public-header--overlay.public-header--scrolled {
   color: var(--public-text-primary);
-  background: rgb(255 255 255 / 0.94);
+  background: var(--public-bg-primary);
   border-bottom: 1px solid var(--public-border-secondary);
-  backdrop-filter: blur(14px) saturate(140%);
 }
 
-/* backdrop-filter 会把内部 fixed 菜单限制在 Header 高度内。 */
-.public-header--overlay.public-header--scrolled.public-header--nav-open {
-  backdrop-filter: none;
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .public-header--scrolled.public-header:not(.public-header--nav-open) {
+    background: transparent;
+  }
+
+  /* Keep the blur off the header so the fixed menu still uses the viewport. */
+  .public-header--scrolled:not(.public-header--nav-open)::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: color-mix(in srgb, var(--public-bg-primary) 76%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+    backdrop-filter: blur(18px) saturate(125%);
+    pointer-events: none;
+    content: '';
+  }
 }
 
 .public-header--overlay.public-header--nav-open {
@@ -323,6 +381,7 @@ onBeforeUnmount(() => {
 .public-header__language { margin-left: auto; }
 
 .public-header__nav {
+  position: relative;
   margin-left: auto;
   display: none;
   align-items: center;
@@ -361,9 +420,26 @@ onBeforeUnmount(() => {
   height: 2px;
   content: '';
   background: currentcolor;
+  pointer-events: none;
   transform: scaleX(0);
-  transform-origin: center;
   transition: transform var(--motion-duration-state) var(--motion-ease-standard);
+}
+
+.public-header__nav-item--active > .public-header__link::after,
+.public-header__link:focus-visible::after,
+.public-header__link:active::after {
+  transform: scaleX(1);
+}
+
+.public-header__nav-line {
+  --underline-inset: var(--space-3);
+  --underline-bottom: 0.2rem;
+  display: none;
+}
+
+.public-header:not(.public-header--overlay) .public-header__nav-line,
+.public-header--scrolled .public-header__nav-line {
+  color: var(--public-accent-primary);
 }
 
 .public-header__link:hover,
@@ -377,27 +453,29 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-.public-header__link[aria-current='page']::after,
-.public-header__nav-item--active > .public-header__link::after {
-  transform: scaleX(1);
-}
-
 .public-header:not(.public-header--overlay) .public-header__link[aria-current='page'],
-.public-header:not(.public-header--overlay) .public-header__nav-item--active > .public-header__link {
+.public-header:not(.public-header--overlay) .public-header__nav-item--active > .public-header__link,
+.public-header--scrolled .public-header__nav-item--active > .public-header__link {
   color: var(--public-accent-primary);
 }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .public-header__nav[data-indicator-ready] .public-header__nav-line {
+    display: block;
+  }
+
+  .public-header__nav[data-indicator-ready] .public-header__link::after {
+    content: none;
+  }
+
+  .public-header__link:hover::after {
+    transform: scaleX(1);
+  }
+
   .public-header__link:hover,
   .public-header__link:focus-visible,
   .public-header__nav-item:focus-within > .public-header__link {
     opacity: 1;
-  }
-
-  .public-header__link:hover::after,
-  .public-header__link:focus-visible::after,
-  .public-header__nav-item:focus-within > .public-header__link::after {
-    transform: scaleX(1);
   }
 
   .public-header__nav-item:hover .public-header__subnav {
@@ -426,7 +504,7 @@ onBeforeUnmount(() => {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transform: translateY(-0.25rem);
+  transform: translateY(var(--public-dropdown-enter-offset));
   transition:
     opacity var(--motion-duration-state) var(--motion-ease-standard),
     transform var(--motion-duration-state) var(--motion-ease-standard),
@@ -503,13 +581,18 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .public-header--overlay {
+  .public-header--overlay:not(.public-header--nav-open, .public-header--scrolled) {
     background: #111419;
   }
+}
 
-  .public-header--overlay.public-header--scrolled {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .public-header--scrolled.public-header:not(.public-header--nav-open) {
     background: var(--public-bg-primary);
-    backdrop-filter: none;
+  }
+
+  .public-header--scrolled:not(.public-header--nav-open)::before {
+    content: none;
   }
 }
 </style>

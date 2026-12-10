@@ -2,6 +2,8 @@
 const { t } = usePublicI18n()
 // T26–T27 邮件行动组：打开邮件客户端（mailto）+ 复制邮箱。
 // 邮箱只来自公开投影；复制反馈用 aria-live 宣告，键盘按原生按钮操作。
+// 复制成功图标切换动效参考 UI Moments Originals Copy Button（Copyright (c) 2026 guanmo-ai，MIT License），
+// 仅复用图标缩放与勾选描边思路，保持按钮文案、位置及现有状态浮层不变。
 const props = withDefaults(defineProps<{
   email: string
   showAddress?: boolean
@@ -94,12 +96,38 @@ onScopeDispose(() => {
         </span>
       </PublicAction>
       <span class="email-actions__copy-anchor">
-        <PublicAction class="email-actions__copy" variant="secondary" @click="onCopy">
+        <PublicAction
+          class="email-actions__copy"
+          variant="secondary"
+          :data-copy-state="copyState"
+          @click="onCopy"
+        >
           <span class="email-actions__open-label">
-            <span class="email-actions__mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="8" y="8" width="12" height="12" rx="2" />
-                <path d="M16 8V4H4v12h4" />
+            <span
+              class="email-actions__mark"
+              :class="{ 'email-actions__mark--copied': copyState === 'copied' }"
+              aria-hidden="true"
+            >
+              <svg
+                class="email-actions__copy-icon"
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <g class="email-actions__copy-clip">
+                  <rect x="8" y="8" width="12" height="12" rx="2" />
+                  <path d="M16 8V4H4v12h4" />
+                </g>
+                <path
+                  class="email-actions__copy-check"
+                  d="M5.5 12.5 10 17 18.5 7.5"
+                  pathLength="1"
+                />
               </svg>
             </span>
             {{ t('ui.copyEmail') }}
@@ -172,6 +200,45 @@ onScopeDispose(() => {
   border-radius: 50%;
   color: var(--public-text-inverse);
   background: var(--public-accent-primary);
+  transition: background-color var(--motion-duration-state) var(--motion-ease-standard);
+}
+
+.email-actions__mark--copied {
+  background: var(--public-status-open);
+}
+
+.email-actions__copy-clip {
+  transform-box: view-box;
+  transform-origin: center;
+  transition:
+    transform 300ms var(--motion-ease-playful) 70ms,
+    opacity var(--motion-duration-state) var(--motion-ease-standard) 70ms;
+}
+
+.email-actions__copy-check {
+  stroke-width: 2.4;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset var(--motion-duration-feedback) var(--motion-ease-standard),
+    opacity var(--motion-duration-feedback) var(--motion-ease-standard);
+}
+
+.email-actions__mark--copied .email-actions__copy-clip {
+  transform: scale(0.4);
+  opacity: 0;
+  transition:
+    transform 280ms var(--motion-ease-playful),
+    opacity var(--motion-duration-state) var(--motion-ease-standard);
+}
+
+.email-actions__mark--copied .email-actions__copy-check {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition:
+    stroke-dashoffset 280ms var(--motion-ease-standard) 90ms,
+    opacity var(--motion-duration-feedback) var(--motion-ease-standard) 90ms;
 }
 
 .email-actions__copy-anchor {
@@ -205,8 +272,14 @@ onScopeDispose(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .email-actions__mark,
+  .email-actions__copy-clip,
+  .email-actions__copy-check,
+  .email-actions__mark--copied .email-actions__copy-clip,
+  .email-actions__mark--copied .email-actions__copy-check,
   .email-actions__feedback {
     animation: none;
+    transition: none;
   }
 }
 </style>

@@ -16,6 +16,25 @@ const props = defineProps<{
 
 /** 首末页常驻，当前页左右各一页，其余用省略号，避免页码过多。 */
 const WINDOW = 1
+const numbersTrack = useTemplateRef<HTMLOListElement>('numbersTrack')
+const underline = useTemplateRef<HTMLElement>('underline')
+const hoveredPage = shallowRef<number>()
+const focusedPage = shallowRef<number>()
+const { position, lineStyle } = useSlidingUnderline(
+  numbersTrack,
+  underline,
+  () => `[data-page-number="${hoveredPage.value ?? focusedPage.value ?? props.page}"]`,
+)
+
+function previewPage(page: number, event: PointerEvent) {
+  if (event.pointerType !== 'touch' && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    hoveredPage.value = page
+  }
+}
+
+function focusPage(page: number, event: FocusEvent) {
+  if ((event.target as HTMLElement).matches(':focus-visible')) focusedPage.value = page
+}
 
 const pages = computed(() => {
   const numbers = new Set<number>([1, props.pageCount])
@@ -76,7 +95,12 @@ const pages = computed(() => {
       <span class="pagination__step-label">{{ t('ui.previousPage') }}</span>
     </span>
 
-    <ol class="pagination__list">
+    <ol
+      ref="numbersTrack"
+      class="pagination__list"
+      :data-indicator-ready="position ? '' : undefined"
+      @pointerleave="hoveredPage = undefined"
+    >
       <li
         v-for="entry in pages"
         :key="entry.key"
@@ -87,16 +111,30 @@ const pages = computed(() => {
         <a
           v-else-if="entry.page !== page"
           class="pagination__page"
+          :data-page-number="entry.page"
           :href="hrefFor(entry.page)"
           :aria-label="t('count.page', { page: entry.page })"
+          @pointerenter="previewPage(entry.page, $event)"
+          @pointerdown="hoveredPage = entry.page"
+          @focus="focusPage(entry.page, $event)"
+          @blur="focusedPage = undefined"
         >{{ entry.page }}</a>
         <span
           v-else
           class="pagination__page pagination__page--current"
+          :data-page-number="entry.page"
           aria-current="page"
           :aria-label="t('count.currentPage', { page: entry.page })"
+          @pointerenter="previewPage(entry.page, $event)"
         >{{ entry.page }}</span>
       </li>
+      <li
+        ref="underline"
+        class="pagination__underline public-sliding-underline"
+        aria-hidden="true"
+        :data-direction="position?.direction"
+        :style="lineStyle"
+      />
     </ol>
 
     <a
@@ -129,12 +167,22 @@ const pages = computed(() => {
 }
 
 .pagination__list {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.pagination__underline {
+  display: none;
+  color: var(--public-accent-primary);
+}
+
+.pagination__list[data-indicator-ready] .pagination__underline {
+  display: block;
 }
 
 .pagination__page,
@@ -196,6 +244,10 @@ const pages = computed(() => {
 
 .pagination__page--current:hover {
   color: var(--public-text-primary);
+}
+
+.pagination__list[data-indicator-ready] .pagination__page {
+  border-bottom-color: transparent;
 }
 
 .pagination__step--disabled {

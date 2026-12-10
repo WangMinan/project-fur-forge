@@ -90,7 +90,7 @@ watch(() => route.fullPath, () => {
             :aria-current="route.path === item.href ? 'page' : undefined"
             @click="close"
           >
-            {{ t(item.label) }}
+            <span class="mobile-nav__label">{{ t(item.label) }}</span>
           </NuxtLink>
           <div v-else class="mobile-nav__sublinks mobile-nav__sublinks--top-level">
             <NuxtLink
@@ -101,7 +101,7 @@ watch(() => route.fullPath, () => {
               :aria-current="route.path === child.href ? 'page' : undefined"
               @click="close"
             >
-              {{ t(child.label) }}
+              <span class="mobile-nav__label">{{ t(child.label) }}</span>
             </NuxtLink>
           </div>
         </div>
@@ -217,6 +217,31 @@ watch(() => route.fullPath, () => {
   color: var(--public-accent-primary);
 }
 
+.mobile-nav__label {
+  position: relative;
+}
+
+.mobile-nav__label::after {
+  position: absolute;
+  inset: auto 0 -0.2rem;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: currentcolor;
+  content: '';
+  transform: scaleX(0);
+  transition: transform var(--motion-duration-state) var(--motion-ease-standard);
+}
+
+:is(.mobile-nav__link, .mobile-nav__sublink):is([aria-current='page'], :focus-visible, :active) .mobile-nav__label::after {
+  transform: scaleX(1);
+}
+
+@starting-style {
+  .mobile-nav__links [aria-current='page'] .mobile-nav__label::after {
+    transform: scaleX(0);
+  }
+}
+
 .mobile-nav__sublinks {
   display: grid;
   margin: 0 0 var(--space-2) var(--space-4);
@@ -298,6 +323,10 @@ watch(() => route.fullPath, () => {
 
   .mobile-nav__item {
     animation: none;
+  }
+
+  .mobile-nav__label::after {
+    transition: none;
   }
 }
 </style>
