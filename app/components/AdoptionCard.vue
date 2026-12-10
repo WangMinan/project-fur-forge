@@ -16,6 +16,7 @@ const mediaOrientation = computed(() => {
   return image && image.height > image.width ? 'portrait' : 'landscape'
 })
 
+const statusLabel = computed(() => props.adoption.work.adoptionStatus === 'adopted' ? t('ui.adopted') : t('ui.available'))
 const adoptionTo = computed(() => ({
   path: props.adoption.href,
   query: { from: 'adoptions' },
@@ -27,7 +28,7 @@ const adoptionTo = computed(() => ({
     :to="adoptionTo"
     class="adoption-card"
     :data-work-slug="adoption.work.slug"
-    :aria-label="t('count.viewCharacter', { name: adoption.work.characterName })"
+    :aria-label="[t('count.viewCharacter', { name: adoption.work.characterName }), statusLabel].join(' · ')"
   >
     <span class="adoption-card__record">
       <span
@@ -53,6 +54,7 @@ const adoptionTo = computed(() => ({
 
         <span class="adoption-card__facts" :aria-label="t('ui.characterInfo')">
           <span>{{ adoption.work.species }}</span>
+          <strong class="adoption-card__status">{{ statusLabel }}</strong>
         </span>
 
         <span v-if="adoption.work.artist" class="adoption-card__artist">
@@ -177,11 +179,15 @@ const adoptionTo = computed(() => ({
   display: grid;
   width: min(100%, 8rem);
   min-width: 0;
-  gap: var(--space-4);
+  gap: var(--space-1);
   margin-top: var(--space-4);
   color: var(--public-text-secondary);
   font-size: var(--font-size-sm);
   line-height: 1.4;
+}
+
+.adoption-card__status {
+  color: var(--public-text-primary);
 }
 
 .adoption-card__facts > span {

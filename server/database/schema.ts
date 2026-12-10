@@ -51,6 +51,7 @@ export const works = sqliteTable('works', {
   species: text('species').notNull(),
   purpose: text('purpose').notNull(),
   adoptionStatus: text('adoption_status'),
+  showInAdoptions: integer('show_in_adoptions'),
   artist: text('artist'),
   priceAmountMinor: integer('price_amount_minor'),
   priceCurrency: text('price_currency'),
@@ -92,6 +93,7 @@ export const works = sqliteTable('works', {
     'works_adoption_status',
     sql`${table.adoptionStatus} IS NULL OR ${table.adoptionStatus} IN ('available', 'adopted')`,
   ),
+  check('works_show_in_adoptions', sql`${table.showInAdoptions} IN (0, 1)`),
   check(
     'works_artist',
     sql`${table.artist} IS NULL OR (${table.purpose} = 'adoption' AND ${table.artist} = trim(${table.artist}) AND length(${table.artist}) BETWEEN 1 AND 100)`,

@@ -324,6 +324,7 @@ describe('R3-D works Contract migration', () => {
         'adoption_cover_source',
         'image_composition_version',
         'artist',
+        'show_in_adoptions',
       ])
       expect(after.sqlite.prepare(`
         SELECT id, purpose, adoption_status AS adoptionStatus,

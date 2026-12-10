@@ -70,6 +70,7 @@ export interface PublicSiteRepository {
 }
 
 interface PublishedWorkRow {
+  showInAdoptions: number
   imageCompositionVersion: number
   showAdoptionCoverInDetail: number
   showDesignSheetInDetail: number
@@ -162,6 +163,7 @@ function loadPublishedWorks(sqlite: Database.Database) {
       image_composition_version AS imageCompositionVersion, show_adoption_cover_in_detail AS showAdoptionCoverInDetail,
       show_design_sheet_in_detail AS showDesignSheetInDetail, adoption_cover_source AS adoptionCoverSource,
       species, purpose, adoption_status AS adoptionStatus, artist,
+      COALESCE(show_in_adoptions, adoption_status = 'available', 0) AS showInAdoptions,
       price_amount_minor AS priceAmountMinor,
       price_currency AS priceCurrency,
       publication_status AS publicationStatus,
@@ -255,6 +257,7 @@ function snapshot(
     const selected = row.adoptionCoverSource === 'adoption_cover' ? coverMedia
       : row.adoptionCoverSource === 'design_sheet' ? designMedia : designSheet ? designMedia : coverMedia
     const selectedLegacy = selected?.role === 'design_sheet' ? designSheet : coverDetail
+    const catalogCover = composed ? cardFor(selected, 'adoption-catalog') : selectedLegacy
     const featuredCard = cardPhoto ? cardFor(cardPhoto, composed ? 'home-featured' : 'work-card') : null
     entries.push({
       adoption, cardOrientation: orientation, featured: row.featured === 1, hasPortraitStudioPhoto: portrait !== undefined,
@@ -262,7 +265,9 @@ function snapshot(
       designSheet, id: row.id, sortOrder: row.sortOrder, summary, studioPhotos: photos, updatedAt: row.updatedAt,
       showAdoptionCoverInDetail: Boolean(row.showAdoptionCoverInDetail), showDesignSheetInDetail: Boolean(row.showDesignSheetInDetail),
       ...(selected ? { adoptionSourceAssetId: selected.assetId } : {}),
-      adoptionCatalog: composed ? cardFor(selected, 'adoption-catalog') : selectedLegacy,
+      adoptionCatalog: row.showInAdoptions
+        ? catalogCover ?? (adoption?.status === 'adopted' ? card : null)
+        : null,
       homeAdoption: composed ? cardFor(selected, 'home-adoption') : selectedLegacy,
       featuredSummary: featuredCard ? { ...summary, card: featuredCard } : null,
     })
@@ -369,7 +374,9 @@ function featuredEntries(entries: readonly SnapshotEntry[]) {
 function adoptionItems(entries: readonly SnapshotEntry[], placement: 'catalog' | 'home' = 'catalog') {
   return entries
     .filter((entry): entry is SnapshotEntry & { adoption: NonNullable<SnapshotEntry['adoption']> } => (
-      entry.adoption?.status === 'available' && Boolean(placement === 'home' ? entry.homeAdoption : entry.adoptionCatalog)
+      entry.adoption !== null && (placement === 'home'
+        ? entry.adoption.status === 'available' && Boolean(entry.homeAdoption)
+        : Boolean(entry.adoptionCatalog))
     ))
     .toSorted(comparePublicAdoptions)
     .map((entry): PublicAdoptionListItemDto => publicAdoptionListItemDtoSchema.parse({
