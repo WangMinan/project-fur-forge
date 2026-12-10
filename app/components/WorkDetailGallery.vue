@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import type PhotoSwipe from 'photoswipe'
+import type { Bounds, SlideData } from 'photoswipe'
+import { LayoutGroup, Motion, MotionConfig } from 'motion-v'
 import type { PublicWorkGalleryItemDto } from '~~/shared/types/contracts'
 const { t } = usePublicI18n()
 
 /**
  * 作品详情图集：主图 + 有序缩略图，只消费公开 detail 衍生图。
- * SSR 直接渲染第一张；切换仅替换主图，不自动播放、不引入覆盖层。
+ * SSR 直接渲染第一张；点图放大复用 PhotoSwipe（MIT），缩略图选中框复用 motion-v（MIT）。
  */
 const props = defineProps<{
   gallery: PublicWorkGalleryItemDto[]
@@ -21,13 +24,41 @@ const activeIndex = shallowRef(initialIndex())
 const transitionDirection = shallowRef<'next' | 'prev'>('next')
 const mediaTransitionName = computed(() => `public-media-${transitionDirection.value}`)
 const isSingle = computed(() => props.gallery.length === 1)
+const stageRef = useTemplateRef<HTMLElement>('stage')
+const zoomButtonRef = useTemplateRef<HTMLButtonElement>('zoomButton')
 const thumbsRef = useTemplateRef<HTMLElement>('thumbs')
+const thumbGroupId = useId()
+const thumbFrameId = `work-gallery-thumb-frame-${thumbGroupId}`
+const prefersReducedMotion = shallowRef(false)
+let reducedMotionQuery: MediaQueryList | null = null
 let pointerStart: { pointerId: number, x: number, y: number } | null = null
+let suppressNextClick = false
+let suppressClickTimer: ReturnType<typeof setTimeout> | null = null
+let activeLightbox: PhotoSwipe | null = null
+let lightboxOpening = false
+
+const thumbFrameTransition = computed(() => (
+  prefersReducedMotion.value
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 460, damping: 34, mass: 0.75 }
+))
+
+function updateReducedMotion() {
+  prefersReducedMotion.value = Boolean(reducedMotionQuery?.matches)
+}
 
 function selectImage(index: number, direction: 'next' | 'prev' = index > activeIndex.value ? 'next' : 'prev') {
   if (index === activeIndex.value) return
   transitionDirection.value = direction
   activeIndex.value = index
+}
+
+function clearSuppressedClick() {
+  suppressNextClick = false
+  if (suppressClickTimer) {
+    clearTimeout(suppressClickTimer)
+    suppressClickTimer = null
+  }
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -41,8 +72,122 @@ function onPointerUp(event: PointerEvent) {
   pointerStart = null
   if (!start || start.pointerId !== event.pointerId) return
   const direction = resolveSwipeDirection(event.clientX - start.x, event.clientY - start.y)
-  if (direction === 'next') selectImage(nextSlideIndex(activeIndex.value, props.gallery.length), direction)
-  else if (direction === 'prev') selectImage(prevSlideIndex(activeIndex.value, props.gallery.length), direction)
+  if (direction === 'next' || direction === 'prev') {
+    suppressNextClick = true
+    if (suppressClickTimer) clearTimeout(suppressClickTimer)
+    suppressClickTimer = setTimeout(clearSuppressedClick, 350)
+    if (direction === 'next') selectImage(nextSlideIndex(activeIndex.value, props.gallery.length), direction)
+    else selectImage(prevSlideIndex(activeIndex.value, props.gallery.length), direction)
+  }
+}
+
+function containBounds(container: DOMRect, width: number, height: number): Bounds {
+  if (!container.width || !container.height || !width || !height) {
+    return { x: container.left, y: container.top, w: container.width }
+  }
+  const containerRatio = container.width / container.height
+  const imageRatio = width / height
+  const renderedWidth = imageRatio > containerRatio
+    ? container.width
+    : container.height * imageRatio
+  const renderedHeight = imageRatio > containerRatio
+    ? container.width / imageRatio
+    : container.height
+  return {
+    x: container.left + (container.width - renderedWidth) / 2,
+    y: container.top + (container.height - renderedHeight) / 2,
+    w: renderedWidth,
+  }
+}
+
+function getStageThumbBounds(index: number): Bounds | undefined {
+  const stage = stageRef.value
+  const item = props.gallery[index]
+  const fallback = item?.sources.fallback.at(-1)
+  if (!stage || !fallback) return undefined
+  if (isSingle.value) {
+    const img = stage.querySelector<HTMLImageElement>('img')
+    if (img) return containBounds(img.getBoundingClientRect(), fallback.width, fallback.height)
+  }
+  return containBounds(stage.getBoundingClientRect(), fallback.width, fallback.height)
+}
+
+function buildLightboxSlides(): SlideData[] {
+  const currentImg = stageRef.value?.querySelector<HTMLImageElement>('img')
+  const currentRenderedSrc = currentImg?.currentSrc || currentImg?.src
+  return props.gallery.map((item, index) => {
+    const fallback = item.sources.fallback.at(-1)
+    const bestWebp = item.sources.webp.at(-1)
+    const src = fallback?.src ?? bestWebp?.src ?? ''
+    const srcset = buildSrcset(item.sources.webp.length ? item.sources.webp : item.sources.fallback)
+    return {
+      src,
+      srcset,
+      msrc: index === activeIndex.value && currentRenderedSrc ? currentRenderedSrc : undefined,
+      width: fallback?.width ?? bestWebp?.width ?? 1600,
+      height: fallback?.height ?? bestWebp?.height ?? 1200,
+      alt: item.alt,
+    }
+  })
+}
+
+async function openLightbox(restoreEl?: HTMLElement | null) {
+  if (lightboxOpening || activeLightbox || props.gallery.length === 0) return
+  lightboxOpening = true
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const returnFocusTarget = restoreEl ?? null
+  try {
+    const [{ default: PhotoSwipeCtor }] = await Promise.all([
+      import('photoswipe'),
+      import('photoswipe/style.css'),
+    ])
+    const pswp = new PhotoSwipeCtor({
+      dataSource: buildLightboxSlides(),
+      index: activeIndex.value,
+      bgOpacity: 0.92,
+      loop: props.gallery.length > 2,
+      wheelToZoom: true,
+      pinchToClose: true,
+      closeOnVerticalDrag: true,
+      escKey: true,
+      arrowKeys: true,
+      showAnimationDuration: reduceMotion ? 0 : 300,
+      hideAnimationDuration: reduceMotion ? 0 : 260,
+      zoomAnimationDuration: reduceMotion ? 0 : 260,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      closeTitle: t('ui.closeLightbox'),
+      zoomTitle: t('ui.zoomLightbox'),
+      arrowPrevTitle: t('ui.previousImage'),
+      arrowNextTitle: t('ui.nextImage'),
+      errorMsg: t('ui.lightboxLoadError'),
+    })
+    pswp.addFilter('thumbBounds', (_bounds, _itemData, index) => getStageThumbBounds(index)!)
+    pswp.on('change', () => {
+      if (pswp.currIndex !== activeIndex.value && pswp.currIndex >= 0 && pswp.currIndex < props.gallery.length) {
+        activeIndex.value = pswp.currIndex
+      }
+    })
+    pswp.on('destroy', () => {
+      activeLightbox = null
+      if (returnFocusTarget?.isConnected) {
+        returnFocusTarget.focus({ preventScroll: true })
+      }
+    })
+    activeLightbox = pswp
+    pswp.init()
+  }
+  finally {
+    lightboxOpening = false
+  }
+}
+
+function onStageClick(event: MouseEvent) {
+  if (suppressNextClick) {
+    clearSuppressedClick()
+    return
+  }
+  if ((event.target as HTMLElement | null)?.closest('.work-gallery__zoom-btn')) return
+  void openLightbox(event.detail === 0 ? zoomButtonRef.value : null)
 }
 
 function revealActiveThumbnail() {
@@ -60,10 +205,19 @@ function revealActiveThumbnail() {
 
 watch(activeIndex, revealActiveThumbnail, { flush: 'post' })
 onMounted(() => {
+  reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  updateReducedMotion()
+  reducedMotionQuery.addEventListener('change', updateReducedMotion)
   revealActiveThumbnail()
   window.addEventListener('resize', revealActiveThumbnail)
 })
-onBeforeUnmount(() => window.removeEventListener('resize', revealActiveThumbnail))
+onBeforeUnmount(() => {
+  reducedMotionQuery?.removeEventListener('change', updateReducedMotion)
+  clearSuppressedClick()
+  activeLightbox?.destroy()
+  activeLightbox = null
+  window.removeEventListener('resize', revealActiveThumbnail)
+})
 
 /**
  * T34-F2：同一组件复用到上一件/下一件作品时，必须把选中项校正回有效范围，
@@ -113,12 +267,14 @@ const activeImageStyle = computed(() => {
     data-testid="work-gallery"
   >
     <div
+      ref="stage"
       class="work-gallery__stage"
       :class="`work-gallery__stage--${activeOrientation}`"
       :data-orientation="activeOrientation"
       @pointerdown="onPointerDown"
       @pointerup="onPointerUp"
       @pointercancel="pointerStart = null"
+      @click="onStageClick"
     >
       <!--
         切换主图时做淡入淡出。out-in 会先等旧图移出再放新图，中间露出占位底色；
@@ -137,31 +293,55 @@ const activeImageStyle = computed(() => {
           sizes="(min-width: 1024px) 58vw, 100vw"
         />
       </Transition>
-    </div>
-
-    <div
-      v-if="gallery.length > 1"
-      ref="thumbs"
-      class="work-gallery__thumbs"
-      role="group"
-      :aria-label="t('count.gallery', { name: workName, count: gallery.length })"
-    >
       <button
-        v-for="(media, index) in gallery"
-        :key="media.assetId"
+        v-if="activeItem"
+        ref="zoomButton"
         type="button"
-        class="work-gallery__thumb"
-        :aria-pressed="index === activeIndex"
-        :aria-label="t('count.viewImage', { index: index + 1, count: gallery.length })"
-        @click="selectImage(index)"
+        class="work-gallery__zoom-btn"
+        :aria-label="t('ui.zoomImage')"
+        @click.stop="openLightbox(zoomButtonRef)"
       >
-        <ResponsivePicture
-          :sources="media.thumbnailSources ?? media.sources"
-          :alt="index === activeIndex ? media.alt : ''"
-          sizes="96px"
-        />
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5M11 8v6M8 11h6" />
+        </svg>
       </button>
     </div>
+
+    <MotionConfig v-if="gallery.length > 1" reduced-motion="user">
+      <LayoutGroup :id="thumbGroupId">
+        <div
+          ref="thumbs"
+          class="work-gallery__thumbs"
+          role="group"
+          :aria-label="t('count.gallery', { name: workName, count: gallery.length })"
+        >
+          <button
+            v-for="(media, index) in gallery"
+            :key="media.assetId"
+            type="button"
+            class="work-gallery__thumb"
+            :aria-pressed="index === activeIndex"
+            :aria-label="t('count.viewImage', { index: index + 1, count: gallery.length })"
+            @click="selectImage(index)"
+          >
+            <ResponsivePicture
+              :sources="media.thumbnailSources ?? media.sources"
+              :alt="index === activeIndex ? media.alt : ''"
+              sizes="96px"
+            />
+            <Motion
+              v-if="index === activeIndex"
+              as="span"
+              class="work-gallery__thumb-frame"
+              :layout-id="thumbFrameId"
+              :transition="thumbFrameTransition"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </LayoutGroup>
+    </MotionConfig>
   </div>
 </template>
 
@@ -184,6 +364,62 @@ const activeImageStyle = computed(() => {
   background: var(--public-media-canvas);
   border-radius: var(--radius-image);
   touch-action: pan-y pinch-zoom;
+  cursor: zoom-in;
+}
+
+.work-gallery__zoom-btn {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: var(--radius-full);
+  color: var(--public-text-inverse);
+  background: rgb(17 20 25 / 0.56);
+  backdrop-filter: blur(8px);
+  cursor: zoom-in;
+  opacity: 0.88;
+  transition:
+    opacity var(--motion-duration-feedback) var(--motion-ease-standard),
+    background-color var(--motion-duration-feedback) var(--motion-ease-standard),
+    transform var(--motion-duration-feedback) var(--motion-ease-playful);
+}
+
+.work-gallery__zoom-btn:hover {
+  opacity: 1;
+  background: rgb(17 20 25 / 0.78);
+}
+
+.work-gallery__zoom-btn:active {
+  transform: scale(0.95);
+}
+
+.work-gallery__zoom-btn:focus-visible {
+  opacity: 1;
+  outline: 3px solid var(--public-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .work-gallery__zoom-btn {
+    background: rgb(17 20 25 / 0.88);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-gallery__zoom-btn {
+    transition: none;
+  }
+
+  .work-gallery__zoom-btn:active {
+    transform: none;
+  }
 }
 
 .work-gallery:not(.work-gallery--single) .work-gallery__stage {
@@ -208,7 +444,7 @@ const activeImageStyle = computed(() => {
 }
 
 .work-gallery--single .work-gallery__stage {
-  position: static;
+  position: relative;
   display: grid;
   place-items: center;
   height: auto;
@@ -275,6 +511,7 @@ const activeImageStyle = computed(() => {
 }
 
 .work-gallery__thumb {
+  position: relative;
   flex-shrink: 0;
   width: 4.5rem;
   min-height: 2.75rem;
@@ -282,15 +519,17 @@ const activeImageStyle = computed(() => {
   aspect-ratio: 1;
   padding: 0;
   background: var(--image-placeholder);
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--radius-xs);
   cursor: pointer;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .work-gallery__thumb :deep(.responsive-picture) {
   aspect-ratio: 1;
   height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
 }
 
 .work-gallery__thumb :deep(.responsive-picture__image) {
@@ -298,7 +537,17 @@ const activeImageStyle = computed(() => {
   object-fit: cover;
 }
 
-.work-gallery__thumb:hover {
+.work-gallery__thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color var(--motion-duration-feedback) var(--motion-ease-standard);
+}
+
+.work-gallery__thumb:hover::after {
   border-color: var(--public-accent-decorative);
 }
 
@@ -307,12 +556,23 @@ const activeImageStyle = computed(() => {
   outline-offset: -3px;
 }
 
-.work-gallery__thumb:active {
+.work-gallery__thumb:active::after {
   border-color: var(--public-accent-active);
 }
 
-.work-gallery__thumb[aria-pressed='true'] {
-  border-color: var(--public-accent-primary);
+.work-gallery__thumb-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--public-accent-primary);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-gallery__thumb::after {
+    transition: none;
+  }
 }
 
 @media (max-width: 767px) {

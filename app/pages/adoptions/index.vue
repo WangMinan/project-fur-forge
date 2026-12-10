@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { useAutoAnimate } from '@formkit/auto-animate/vue'
 import {
   PUBLIC_ADOPTIONS_PAGE_SIZE,
   publicAdoptionListResponseSchema,
 } from '~~/shared/schemas/public-content'
 const { t } = usePublicI18n()
+const [adoptionsGrid] = useAutoAnimate<HTMLOListElement>({
+  duration: 240,
+  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+})
 
 usePublicSeo('adoptions')
 
@@ -95,12 +100,12 @@ usePublicCatalogSeo(list)
       </div>
     </section>
 
-    <PublicEmptyState v-if="status === 'pending'" :title="t('ui.catalogLoading')" role="status" aria-busy="true" />
+    <PublicEmptyState v-if="status === 'pending' && items.length === 0" :title="t('ui.catalogLoading')" role="status" aria-busy="true" />
     <PublicEmptyState v-else-if="listError" :title="t('ui.catalogFailed')" role="alert">
       <PublicAction @click="refresh()">{{ t('ui.retry') }}</PublicAction>
     </PublicEmptyState>
     <div v-else-if="items.length > 0" class="adoptions-page__content">
-      <ol class="adoptions-page__grid">
+      <ol ref="adoptionsGrid" class="adoptions-page__grid" :aria-busy="status === 'pending' || undefined">
         <li v-for="(adoption, index) in items" :key="adoption.work.id">
           <AdoptionCard
             :adoption="adoption"
@@ -211,15 +216,20 @@ usePublicCatalogSeo(list)
   .adoptions-page__filters-wrap {
     display: grid;
     gap: var(--space-2);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .adoptions-page__filters-wrap:has(.catalog-search__disclosure[open]) {
     grid-template-columns: 1fr;
   }
 
   .adoptions-page__filters-wrap > :deep(.catalog-search) {
-    width: 100%;
+    min-width: var(--search-trigger-width);
   }
 
   .adoptions-page__contact-action {
-    justify-self: start;
+    justify-self: end;
+    padding-inline: var(--space-3);
   }
 }
 </style>

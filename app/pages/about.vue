@@ -199,12 +199,6 @@ const scopeParagraphs = computed(() => paragraphs(about.value.makingScope))
   line-height: var(--line-height-heading);
 }
 
-.about-story__facts-copy {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 .about-story__facts-copy,
 .about-story__scope-copy {
   display: grid;
@@ -283,24 +277,55 @@ const scopeParagraphs = computed(() => paragraphs(about.value.makingScope))
 
 @media (min-width: 1024px) {
   .about-story {
-    padding-top: var(--space-6);
-    padding-bottom: var(--space-6);
+    grid-template-columns: minmax(0, 38rem);
+    gap: var(--space-7);
+    padding-top: var(--space-7);
+    padding-bottom: var(--space-8);
+  }
+
+  .about-story__facts,
+  .about-story__scope {
+    gap: var(--space-3);
+    padding-top: 0;
+  }
+
+  .about-story__title,
+  .about-contact__title {
+    color: var(--public-text-primary);
+    font-family: var(--font-role-display);
+    font-size: var(--font-size-lg);
+    font-weight: var(--type-display-weight);
+    line-height: var(--line-height-heading);
+    letter-spacing: var(--type-display-letter-spacing);
+  }
+
+  .about-story__facts-copy,
+  .about-story__scope-copy {
+    gap: var(--space-3);
+    color: var(--public-text-secondary);
+    font-size: var(--font-size-base);
+  }
+
+  .about-contact__label {
+    display: none;
   }
 
   .about-contact__inner {
-    grid-template-columns: minmax(18rem, 32%) minmax(0, 1fr);
-    column-gap: var(--space-6);
+    grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-8);
     row-gap: var(--space-5);
     padding-top: var(--space-7);
-    padding-bottom: var(--space-7);
+    padding-bottom: var(--space-8);
   }
 
-  .about-contact__title {
-    font-size: 3rem;
+  .about-contact__intro {
+    gap: var(--space-3);
+    max-width: none;
   }
 
   .about-contact__directory {
-    align-self: center;
+    align-self: start;
   }
 }
 

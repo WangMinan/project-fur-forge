@@ -173,8 +173,7 @@ test('language hover and touch toggles, English commission title stays inside it
     await trigger.hover()
     const menu = pc.locator('#language-options')
     await expect(menu).toBeVisible()
-    const menuBox = (await menu.boundingBox())!
-    expect(menuBox.y).toBeCloseTo(aboutTop, 0)
+    await expect.poll(async () => Math.round((await menu.boundingBox())!.y)).toBe(Math.round(aboutTop))
     const triggerBox = (await trigger.boundingBox())!
     await pc.mouse.move(triggerBox.x + triggerBox.width / 2, triggerBox.y + triggerBox.height + 4)
     await expect(menu).toBeVisible()
