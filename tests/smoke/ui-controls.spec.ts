@@ -65,7 +65,7 @@ test('shared select supports keyboard, dismissal, numeric pagination and require
   await page.getByRole('option', { name: '20 件', exact: true }).click()
   await expect(page.locator('tbody tr')).toHaveCount(12)
   await expect(pageSize).toContainText('20 件')
-  await expect(page.getByRole('columnheader', { name: '物种', exact: true })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: '作品 / 物种', exact: true })).toBeVisible()
   const search = page.getByRole('searchbox', { name: '查找作品' })
   await expect(page.getByRole('search').getByRole('button')).toHaveCount(0)
   await search.fill('界面验收 11')
