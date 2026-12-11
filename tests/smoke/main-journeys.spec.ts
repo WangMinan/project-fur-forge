@@ -1111,33 +1111,33 @@ test('作品上传显示真实 XHR determinate 进度，并可发布和下架', 
 })
 
 test('隐私、服务条款和开源软件声明可读', async ({ page }) => {
-  for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
-    await page.setViewportSize({ width, height })
-    for (const [path, heading] of [
-      ['/privacy', '隐私政策'],
-      ['/service', '服务条款'],
-      ['/licenses', '开源软件声明'],
-    ] as const) {
-      await page.goto(path)
+  for (const [path, heading] of [
+    ['/privacy', '隐私政策'],
+    ['/service', '服务条款'],
+    ['/licenses', '开源软件声明'],
+  ] as const) {
+    await page.goto(path)
+    await expect(page.locator('body')).not.toContainText('{{controller_name}}')
+    if (path === '/privacy') {
+      await expect(page.locator('body')).toContainText('个人信息处理者：有点小狗工作室')
+      await expect(page.locator('body')).toContainText('隐私联系邮箱：765678159@qq.com')
+      await expect(page.locator('body')).toContainText('称呼、物种、手机号码、QQ、身高、体重')
+      await expect(page.locator('body')).not.toContainText('不提供访客账号')
+    }
+    if (path === '/licenses') {
+      await expect(page.getByText(/当前生成环境的 production 安装快照/u)).toBeVisible()
+      await expect(page.getByRole('link', { name: '下载完整 TXT 声明' }))
+        .toHaveAttribute('href', '/THIRD_PARTY_NOTICES.txt')
+      await expect(page.locator('body')).not.toContainText('gyan.dev')
+      await expect(page.locator('body')).not.toContainText('e38092ef93')
+      await expect(page.locator('body')).not.toContainText('以下组件以 MIT 或 Apache-2.0 发布')
+    }
+    for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height })
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
-      await expect(page.locator('body')).not.toContainText('{{controller_name}}')
       expect(await page.evaluate(() => (
         document.documentElement.scrollWidth - document.documentElement.clientWidth
       ))).toBeLessThanOrEqual(1)
-      if (path === '/privacy') {
-        await expect(page.locator('body')).toContainText('个人信息处理者：有点小狗工作室')
-        await expect(page.locator('body')).toContainText('隐私联系邮箱：765678159@qq.com')
-        await expect(page.locator('body')).toContainText('称呼、物种、手机号码、QQ、身高、体重')
-        await expect(page.locator('body')).not.toContainText('不提供访客账号')
-      }
-      if (path === '/licenses') {
-        await expect(page.getByText(/当前生成环境的 production 安装快照/u)).toBeVisible()
-        await expect(page.getByRole('link', { name: '下载完整 TXT 声明' }))
-          .toHaveAttribute('href', '/THIRD_PARTY_NOTICES.txt')
-        await expect(page.locator('body')).not.toContainText('gyan.dev')
-        await expect(page.locator('body')).not.toContainText('e38092ef93')
-        await expect(page.locator('body')).not.toContainText('以下组件以 MIT 或 Apache-2.0 发布')
-      }
     }
   }
 })

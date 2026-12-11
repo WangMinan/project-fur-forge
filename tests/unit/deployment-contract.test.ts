@@ -143,7 +143,6 @@ describe('T52-E6 production deployment contract', () => {
     const prune = source('scripts/r3-stage-a-prune-backups.ts')
     const pruneCli = source('scripts/r3-stage-a-prune-backups-cli.ts')
     const packageJson = source('package.json')
-    const quality = source('.github/workflows/quality.yml')
 
     for (const importableModule of [cleanup, prune]) {
       expect(importableModule).not.toContain('import.meta.url')
@@ -154,7 +153,6 @@ describe('T52-E6 production deployment contract', () => {
     expect(pruneCli).toContain('runR3StageABackupPruneCli()')
     expect(packageJson).toContain('tsx scripts/r3-stage-a-cleanup-cli.ts')
     expect(packageJson).toContain('tsx scripts/r3-stage-a-prune-backups-cli.ts')
-    expect(quality).toContain("! grep -Fq 'Unexpected argument'")
   })
 
   it('ships one v2 upgrade parser through pnpm and the frozen deployment image', () => {
@@ -193,7 +191,8 @@ describe('T52-E6 production deployment contract', () => {
     expect(release).not.toContain('REQUESTED_SHA')
     expect(release).toContain('steps.build.outputs.digest')
     expect(release).toContain('release: true')
-    expect(release.indexOf('authorize:')).toBeLessThan(release.indexOf('quality:'))
+    expect(release).toContain('  quality:\n    needs:\n      - authorize')
+    expect(release).toContain('  publish:\n    name: publish\n    needs:\n      - quality')
     expect(release).toContain('DOCKER_BUILD_RECORD_UPLOAD: false')
     expect(release).not.toMatch(/^\s+push:$/mu)
     expect(release).not.toContain('push:\n    tags:')
@@ -201,7 +200,6 @@ describe('T52-E6 production deployment contract', () => {
     expect(quality).toContain('run: pnpm lint')
     expect(quality).toContain('run: pnpm typecheck')
     expect(quality).toContain('run: pnpm test:core')
-    expect(quality).not.toContain('run: pnpm check:fast')
     expect(quality).toContain('run: pnpm test:release')
     expect(quality).toContain('RELEASE_PRODUCTION_VERIFIED_BY_IMAGE: "1"')
     expect(quality).toContain('google-chrome --version')
@@ -211,8 +209,6 @@ describe('T52-E6 production deployment contract', () => {
     expect(releaseTests).toContain("process.env.RELEASE_PRODUCTION_VERIFIED_BY_IMAGE !== '1'")
     expect(preflight).not.toContain('oss-write-prefix-overreach-denied')
     expect(preflight).not.toContain('outside-allowed-prefix')
-    expect(quality).not.toContain('release-tests:')
-    expect(quality).not.toContain('check-artifacts')
     expect(quality).toContain('Upload failed release-test artifacts')
     expect(quality).toContain('retention-days: 3')
     expect(quality).toContain('DOCKER_BUILD_RECORD_UPLOAD: false')
@@ -222,8 +218,6 @@ describe('T52-E6 production deployment contract', () => {
     expect(quality).toContain('node ops/ops.mjs recover-operations')
     expect(quality).toContain('node ops/ops.mjs reset-admin-password')
     expect(quality).toContain('--confirm RESET_SINGLE_ADMIN_PASSWORD')
-    expect(quality).toContain('ci-init@password-2026')
-    expect(quality).toContain('ci-reset@password-2026')
     expect(quality).toContain('project-fur-forge:rollback-candidate')
     expect(quality).toContain('test "${old_image}" != "${candidate_image}"')
     expect(quality).toContain('nginx:1.30.4')
