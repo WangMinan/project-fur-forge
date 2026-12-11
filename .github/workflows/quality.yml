@@ -26,8 +26,8 @@ on:
         type: boolean
 
 concurrency:
-  group: quality-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+  group: quality-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.release == true }}
+  cancel-in-progress: ${{ inputs.release != true }}
 
 permissions:
   contents: read
@@ -41,6 +41,9 @@ env:
 jobs:
   checks:
     name: checks
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -65,15 +68,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Core regression
-        run: pnpm test:core
-
       - name: Verify system Chrome
         if: ${{ inputs.release == true }}
         run: google-chrome --version
@@ -95,11 +89,37 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      # A simultaneous main push usually finishes its fast checks during smoke.
+      - name: Find successful main push checks for this commit
+        id: fast
+        if: ${{ inputs.release == true && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if run_id=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/workflows/quality.yml/runs" \
+            -f branch=main -f event=push -f head_sha="${GITHUB_SHA}" -F per_page=1 \
+            --jq '.workflow_runs[0] | select(.conclusion == "success") | .id') && [[ -n "${run_id}" ]]; then
+            echo "Reusing ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run_id}"
+            echo "passed=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "Running fast checks in this job."
+          fi
+
+      - name: Lint
+        if: ${{ steps.fast.outputs.passed != 'true' }}
+        run: pnpm lint
+
+      - name: Typecheck
+        if: ${{ steps.fast.outputs.passed != 'true' }}
+        run: pnpm typecheck
+
+      - name: Core regression
+        if: ${{ steps.fast.outputs.passed != 'true' }}
+        run: pnpm test:core
+
   image-build:
     name: image-build
     if: ${{ inputs.release == true }}
-    needs:
-      - checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
@@ -164,7 +184,7 @@ jobs:
           fi
           grep -Fq 'Pass --environment-prefix with the exact confirmed object scope.' \
             <<<"${cleanup_usage}"
-          ! grep -Fq 'Unexpected argument' <<<"${cleanup_usage}"
+          [[ "${cleanup_usage}" != *'Unexpected argument'* ]]
 
           if prune_usage="$(docker compose run --rm --no-deps app \
             node ops/ops.mjs r3-stage-a-prune-backups 2>&1)"; then
@@ -172,7 +192,7 @@ jobs:
             exit 1
           fi
           grep -Fq 'Usage: r3-stage-a-prune-backups' <<<"${prune_usage}"
-          ! grep -Fq 'Unexpected argument' <<<"${prune_usage}"
+          [[ "${prune_usage}" != *'Unexpected argument'* ]]
 
           docker compose up --detach --no-build --no-deps app
 
@@ -186,8 +206,12 @@ jobs:
           test "$(docker inspect --format '{{.State.Health.Status}}' "${app_id}")" = "healthy"
           curl --fail --silent --show-error --header 'Host: public.test.invalid' \
             http://127.0.0.1:3000/api/health/ready >/dev/null
-          ss -lnt | grep -Eq '127\.0\.0\.1:3000[[:space:]]'
-          ! ss -lnt | grep -Eq '(0\.0\.0\.0|\[::\]):3000[[:space:]]'
+          listeners="$(ss -lnt)"
+          grep -Eq '127\.0\.0\.1:3000[[:space:]]' <<<"${listeners}"
+          if grep -Eq '(0\.0\.0\.0|\[::\]|\*):3000[[:space:]]' <<<"${listeners}"; then
+            echo 'App port must only be exposed on loopback.' >&2
+            exit 1
+          fi
 
           docker compose run --rm --no-deps app node ops/ops.mjs backup \
             --output /app/backups/ci-before-restore.db
@@ -257,6 +281,7 @@ jobs:
             sleep 2
           done
           old_image="$(docker inspect --format '{{.Image}}' "${old_image_id}")"
+          test "$(docker inspect --format '{{.State.Health.Status}}' "${old_image_id}")" = "healthy"
           test "${old_image}" = \
             "$(docker image inspect --format '{{.Id}}' project-fur-forge:rollback-baseline)"
           test "${old_image}" != "${candidate_image}"
@@ -311,7 +336,10 @@ jobs:
             '/prod/preview/' \
             'privateObjectKey' \
             'signedUrl'; do
-            ! grep -Fq "${forbidden}" "${public_projection}"
+            if grep -Fq "${forbidden}" "${public_projection}"; then
+              echo "Public projection contains a forbidden marker: ${forbidden}" >&2
+              exit 1
+            fi
           done
           if grep -Eo 'https?://[^"[:space:]]+/prod/web/[^"[:space:]]+' \
             "${public_projection}" \
@@ -326,8 +354,10 @@ jobs:
             --dump-header "${admin_page_headers}" --output "${admin_page_body}" \
             --header 'Host: admin.test.invalid' http://127.0.0.1/admin/login
           grep -Eiq '^x-robots-tag: noindex, nofollow, noarchive' "${admin_page_headers}"
-          ! grep -Fq 'data-testid="admin-login"' "${admin_page_body}"
-          ! grep -Fq '管理端最小 CSR 切片已运行' "${admin_page_body}"
+          if grep -Fq -e 'data-testid="admin-login"' -e '管理端最小 CSR 切片已运行' "${admin_page_body}"; then
+            echo 'Admin login unexpectedly rendered in the origin HTML.' >&2
+            exit 1
+          fi
 
           auth_headers="${nginx_test}/auth-headers.txt"
           auth_body="${nginx_test}/auth-body.json"

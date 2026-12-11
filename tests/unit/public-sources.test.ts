@@ -19,20 +19,12 @@ const sources: PublicSourceSetDto = {
 }
 
 describe('buildSrcset', () => {
-  it('按服务端给定顺序拼接 width 描述符，不重排', () => {
-    expect(buildSrcset(sources.webp)).toBe(
-      'https://media.example.test/a-480.webp 480w, '
-      + 'https://media.example.test/a-768.webp 768w, '
-      + 'https://media.example.test/a-1200.webp 1200w',
-    )
-  })
-
   it('保持调用方给出的顺序（不自行升序）', () => {
-    const reversed = [...sources.fallback].reverse()
-    expect(buildSrcset(reversed)).toBe(
-      'https://media.example.test/a-1200.jpg 1200w, '
-      + 'https://media.example.test/a-768.jpg 768w, '
-      + 'https://media.example.test/a-480.jpg 480w',
+    const [small, medium, large] = sources.webp
+    expect(buildSrcset([large!, small!, medium!])).toBe(
+      'https://media.example.test/a-1200.webp 1200w, '
+      + 'https://media.example.test/a-480.webp 480w, '
+      + 'https://media.example.test/a-768.webp 768w',
     )
   })
 })

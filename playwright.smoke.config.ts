@@ -5,6 +5,7 @@ const { default: base } = await import('./playwright.config')
 
 export default defineConfig({
   ...base,
+  reporter: process.env.CI ? 'list' : base.reporter,
   testDir: './tests/smoke',
   timeout: 60_000,
   expect: {
