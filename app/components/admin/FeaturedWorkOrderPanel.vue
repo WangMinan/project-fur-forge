@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WorkListItemDto } from '~~/shared/types/contracts'
-import { PUBLIC_FEATURED_LIMIT } from '~~/shared/constants/featured'
+import { PUBLIC_FEATURED_LIMIT, PUBLIC_HOME_ADOPTION_LIMIT } from '~~/shared/constants/featured'
 import { ADMIN_MEDIA_CARD_PREVIEW_WIDTH } from '~~/shared/constants/admin-media-preview'
 import { adminMediaPreviewUrl } from '~/utils/admin-media-preview'
 import {
@@ -10,6 +10,7 @@ import {
 import type { FeaturedMove } from '~/utils/featured-order'
 
 const props = defineProps<{
+  homeAdoption?: boolean
   error: string | null
   items: WorkListItemDto[]
   pendingId: string | null
@@ -29,17 +30,24 @@ const PUBLICATION_TONES = {
   unpublished: 'neutral',
 } as const
 
+const title = computed(() => props.homeAdoption ? '首页设定领养' : '代表作品')
+const limit = computed(() => props.homeAdoption ? PUBLIC_HOME_ADOPTION_LIMIT : PUBLIC_FEATURED_LIMIT)
+
 function thumbAssetId(work: WorkListItemDto) {
+  if (props.homeAdoption && work.purpose === 'adoption') {
+    return work.adoptionCoverSource === 'adoption_cover' ? work.adoptionCoverAssetId : work.designSheetAssetId ?? work.adoptionCoverAssetId
+  }
   return work.portraitStudioPhotoAssetId
 }
 
 function publicRank(index: number) {
-  if (props.items[index]?.publicationStatus !== 'published') {
+  const work = props.items[index]
+  if (!work || work.publicationStatus !== 'published' || !thumbAssetId(work)) {
     return null
   }
   return props.items.slice(0, index + 1).filter(
     item => item.publicationStatus === 'published'
-      && item.portraitStudioPhotoAssetId !== null,
+      && Boolean(thumbAssetId(item)),
   ).length
 }
 </script>
@@ -48,27 +56,29 @@ function publicRank(index: number) {
   <section class="featured-order" aria-labelledby="featured-order-title">
     <header class="featured-order__header">
       <div>
-        <h2 id="featured-order-title" class="featured-order__title">代表作品顺序</h2>
-        <p class="featured-order__intro">
+        <h2 id="featured-order-title" class="featured-order__title">{{ title }}顺序</h2>
+        <p v-if="homeAdoption" class="featured-order__intro">首页依次展示前 {{ limit }} 件已发布且有领养展示图的作品。调整后自动保存。</p>
+        <p v-else class="featured-order__intro">
           最多 {{ PUBLIC_FEATURED_LIMIT }} 件，且每件必须有竖版出厂照。使用按钮调整后，
           系统会一次保存完整顺序。
         </p>
       </div>
       <span v-if="status === 'ready'" class="featured-order__count">
-        {{ items.length }} 件代表作品
+        {{ items.length }} 件
       </span>
     </header>
 
     <div v-if="status === 'loading'" class="featured-order__state" role="status">
-      正在加载代表作品…
+      正在加载{{ title }}…
     </div>
     <div v-else-if="status === 'error'" class="featured-order__state featured-order__state--error">
-      <p role="alert">代表作品加载失败，请检查网络后重试。</p>
+      <p role="alert">{{ title }}加载失败，请检查网络后重试。</p>
       <AdminAction size="small" @click="emit('reload')">重试</AdminAction>
     </div>
     <div v-else-if="items.length === 0" class="featured-order__state">
-      <p>还没有代表作品。</p>
-      <p>请先上传竖版出厂照，再到“全部作品”中选择代表作品。</p>
+      <p>还没有选入{{ title }}的作品。</p>
+      <p v-if="homeAdoption">在「全部作品」勾选有设定图或横版封面的领养作品。</p>
+      <p v-else>请先上传竖版出厂照，再到“全部作品”中选择代表作品。</p>
     </div>
 
     <template v-else>
@@ -100,8 +110,8 @@ function publicRank(index: number) {
             <span class="featured-order__meta">
               {{ work.species }} · {{ WORK_PURPOSE_LABELS[work.purpose] }}
             </span>
-            <span v-if="!work.portraitStudioPhotoAssetId" class="featured-order__invalid">
-              缺少竖版出厂照，请移出代表作品
+            <span v-if="!thumbAssetId(work)" class="featured-order__invalid">
+              {{ homeAdoption ? '缺少领养展示图' : '缺少竖版出厂照，请移出代表作品' }}
             </span>
           </div>
           <div class="featured-order__visibility">
@@ -110,15 +120,15 @@ function publicRank(index: number) {
               :label="PUBLICATION_STATUS_LABELS[work.publicationStatus]"
             />
             <span
-              v-if="publicRank(index) !== null && publicRank(index)! <= PUBLIC_FEATURED_LIMIT"
+              v-if="publicRank(index) !== null && publicRank(index)! <= limit"
               class="featured-order__public featured-order__public--yes"
             >公开第 {{ publicRank(index) }} 位</span>
-            <span v-else-if="work.publicationStatus === 'published'" class="featured-order__public">
-              超出公开前 {{ PUBLIC_FEATURED_LIMIT }}
+            <span v-else-if="publicRank(index) !== null" class="featured-order__public">
+              超出公开前 {{ limit }}
             </span>
-            <span v-else class="featured-order__public">发布后才进入首页</span>
+            <span v-else class="featured-order__public">{{ work.publicationStatus === 'published' ? '暂无可展示图片' : '发布后才进入首页' }}</span>
           </div>
-          <div class="featured-order__actions" aria-label="代表作品顺序操作">
+          <div class="featured-order__actions" :aria-label="`${title}顺序操作`">
             <AdminAction
               class="featured-order__action"
               size="small"
@@ -152,9 +162,9 @@ function publicRank(index: number) {
               size="small"
               variant="danger"
               :disabled="pendingId !== null || removingId !== null"
-              :aria-label="`将 ${work.characterName} 移出代表作品`"
+              :aria-label="`将 ${work.characterName} 移出${title}`"
               @click="emit('remove', work)"
-            >移出代表作品</AdminAction>
+            >移出{{ title }}</AdminAction>
           </div>
           <span v-if="pendingId === work.id || removingId === work.id" class="featured-order__saving" role="status">
             保存中…

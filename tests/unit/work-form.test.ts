@@ -17,6 +17,7 @@ function managedWork(overrides: Record<string, unknown> = {}): ManagedWorkDto {
         adoptionCover: null,
         adoptionStatus: null,
         showInAdoptions: false,
+        showInHomeAdoptions: true,
         designSheet: null,
         priceCnyMinor: null,
       }

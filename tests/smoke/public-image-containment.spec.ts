@@ -8,6 +8,7 @@ const works = [[2400, 1667], [2400, 4800], [2400, 2400]].map(([width, height], i
   characterName: `完整设定${index}`,
   purpose: 'adoption' as const,
   adoptionStatus: 'available' as const,
+  homeAdoptionOrder: index,
   designSheet: { alt: `设定图${index}`, width, height },
   photos: [],
 }))

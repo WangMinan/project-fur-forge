@@ -9,7 +9,7 @@ import { migrateDatabase, openDatabase } from '../../server/utils/database'
 import { generatePublicVariants, workAssetPublicUsages } from '../../server/utils/recipe/media-recipe'
 import { readyAssetSource } from '../../server/utils/recipe/media-source'
 import { createSqlitePublicSiteRepository } from '../../server/utils/repository/public-site-repository'
-import { createManagedWork, getManagedWork, updateManagedWork } from '../../server/utils/service/work-management'
+import { createManagedWork, getManagedWork, listHomeAdoptionWorks, saveHomeAdoptionOrder, updateManagedWork, updateManagedWorkPresentation } from '../../server/utils/service/work-management'
 import { FakeMediaStorage } from '../helpers/fake-media-storage'
 
 const NOW = Date.UTC(2026, 7, 16)
@@ -129,6 +129,7 @@ describe('R3-D adoption public projection', () => {
     const rejection = expect.objectContaining({ reason: 'ADOPTION_CATALOG_MEDIA_REQUIRED' })
     expect(() => createManagedWork(sqlite, { ...fields, slug: 'new-pinecone', featured: false })).toThrow(rejection)
     expect(() => updateManagedWork(sqlite, id, 1, fields)).toThrow(rejection)
+    expect(() => updateManagedWorkPresentation(sqlite, id, 1, { showInHomeAdoptions: true })).toThrow(rejection)
     // Historical photo-only records may already have the switch enabled.
     sqlite.prepare('UPDATE works SET show_in_adoptions=1 WHERE id=?').run(id)
     expect(getManagedWork(sqlite, id)).toMatchObject({ version: 1, showInAdoptions: false })
@@ -137,7 +138,7 @@ describe('R3-D adoption public projection', () => {
     expect(repository.getHomeAggregate().currentAdoptions.items).toEqual([])
   })
 
-  it('applies directory visibility to adopted homepage entries and preserves the works listing', async () => {
+  it('edits home and directory membership independently across adoption status changes', async () => {
     const id = '88888888-8888-4888-8888-888888888880'
     const fields = {
       slug: 'fox', characterName: '小狐', species: '犬科', purpose: 'adoption' as const,
@@ -146,7 +147,7 @@ describe('R3-D adoption public projection', () => {
     await seedCompleteAdoption({ id, name: fields.characterName, slug: fields.slug, status: 'available' })
     const repository = createSqlitePublicSiteRepository(sqlite, MEDIA_BASE_URL)
     const works = repository.listWorks()
-    const hidden = updateManagedWork(sqlite, id, 1, { ...fields, showInAdoptions: false })
+    const hidden = updateManagedWork(sqlite, id, 1, { ...fields, showInAdoptions: false, showInHomeAdoptions: true })
     expect(sqlite.prepare('SELECT updated_at FROM works WHERE id = ?').pluck().get(id)).toBe(NOW)
     expect(repository.listAdoptions().resultCount).toBe(0)
     expect(repository.getHomeAggregate().currentAdoptions.items).toHaveLength(1)
@@ -154,13 +155,13 @@ describe('R3-D adoption public projection', () => {
     const adopted = { ...fields, adoptionStatus: 'adopted' as const }
     const changed = updateManagedWork(sqlite, id, visible.version, adopted)
     expect(changed).toMatchObject({ publicationStatus: 'published', showInAdoptions: false })
-    expect(repository.getHomeAggregate().currentAdoptions.items).toEqual([])
+    expect(repository.getHomeAggregate().currentAdoptions.items).toHaveLength(1)
     const override = updateManagedWork(sqlite, id, changed.version, { ...adopted, showInAdoptions: true })
-    updateManagedWork(sqlite, id, override.version, adopted)
+    updateManagedWork(sqlite, id, override.version, { ...adopted, showInHomeAdoptions: false })
     expect(repository.listAdoptions({ q: '小狐' })).toMatchObject({
       resultCount: 1, availableCount: 0, items: [{ work: { adoptionStatus: 'adopted' } }],
     })
-    expect(repository.getHomeAggregate().currentAdoptions.items).toMatchObject([{ work: { slug: 'fox', adoptionStatus: 'adopted' } }])
+    expect(repository.getHomeAggregate().currentAdoptions.items).toEqual([])
     expect(repository.listWorks()).toEqual(works)
     expect(repository.getWorkBySlug('fox')?.adoption?.adoptionStatus).toBe('adopted')
   })
@@ -295,6 +296,7 @@ describe('R3-D adoption public projection', () => {
     await attachPublicAsset({ id: sheetId, role: 'design_sheet', workId: id })
 
     const repository = createSqlitePublicSiteRepository(sqlite, MEDIA_BASE_URL)
+    updateManagedWorkPresentation(sqlite, id, 1, { showInHomeAdoptions: true })
     const detail = repository.getWorkBySlug('sheet-doggy')
 
     // 仅设定图仍可领养和查看详情，但作品目录、搜索和计数必须排除。
@@ -327,73 +329,26 @@ describe('R3-D adoption public projection', () => {
     expect(repository.listWorks().items[0]?.card.assetId).toBe(photoId)
   })
 
-  it('prioritizes available characters in the three homepage slots and fills remaining slots with opted-in adoptions', async () => {
-    await seedCompleteAdoption({
-      id: '44444444-4444-4444-8444-444444444440',
-      name: '栗子',
-      slug: 'chestnut',
-      status: 'available',
-    })
-    await seedCompleteAdoption({
-      id: '55555555-5555-4555-8555-555555555550',
-      name: '松果',
-      slug: 'pinecone',
-      status: 'adopted',
-    })
+  it('publishes the first three eligible selections in manual order and rejects stale orders', async () => {
+    for (const [index, slug] of ['pinecone', 'mint', 'cloud', 'galaxy'].entries()) {
+      const id = `44444444-4444-4444-8444-4444444444${index}0`
+      await seedCompleteAdoption({ id, name: slug, slug, status: index === 0 ? 'adopted' : 'available' })
+      updateManagedWorkPresentation(sqlite, id, 1, { showInHomeAdoptions: false })
+      expect(getManagedWork(sqlite, id).homeAdoptionOrder).toBeNull()
+      updateManagedWorkPresentation(sqlite, id, 2, { showInHomeAdoptions: true })
+    }
     const repository = createSqlitePublicSiteRepository(sqlite, MEDIA_BASE_URL)
-    expect(repository.getHomeAggregate().currentAdoptions.items.map(item => item.work.slug))
-      .toEqual(['chestnut'])
-    sqlite.prepare("UPDATE works SET show_in_adoptions=1 WHERE slug='pinecone'").run()
-    expect(repository.getHomeAggregate().currentAdoptions.items.map(item => item.work.slug))
-      .toEqual(['chestnut', 'pinecone'])
-
-    await seedCompleteAdoption({
-      id: '66666666-6666-4666-8666-666666666660',
-      name: '薄荷',
-      slug: 'mint',
-      status: 'available',
-    })
-    expect(repository.getHomeAggregate().currentAdoptions.items.map(item => item.work.slug))
-      .toEqual(['chestnut', 'mint', 'pinecone'])
-
-    await seedCompleteAdoption({
-      id: '77777777-7777-4777-8777-777777777770',
-      name: '云朵',
-      slug: 'cloud',
-      status: 'available',
-    })
-    await seedCompleteAdoption({
-      id: '88888888-8888-4888-8888-888888888880',
-      name: '星河',
-      slug: 'galaxy',
-      status: 'available',
-    })
-    sqlite.prepare(`
-      UPDATE works
-      SET updated_at = CASE slug
-        WHEN 'chestnut' THEN ?
-        WHEN 'mint' THEN ?
-        WHEN 'cloud' THEN ?
-        WHEN 'galaxy' THEN ?
-        WHEN 'pinecone' THEN ?
-        ELSE updated_at
-      END
-    `).run(NOW + 100, NOW + 400, NOW + 300, NOW + 200, NOW + 1_000)
-    sqlite.prepare(`UPDATE works SET featured = 1`).run()
-
-    const aggregate = repository.getHomeAggregate()
-    const serialized = JSON.stringify(aggregate.currentAdoptions)
-
-    expect(aggregate.currentAdoptions.items).toHaveLength(3)
-    expect(aggregate.currentAdoptions.items.map(item => item.work.slug))
-      .toEqual(['mint', 'cloud', 'galaxy'])
-    expect(aggregate.currentAdoptions).not.toHaveProperty('status')
-    expect(aggregate.featured.items.map(item => item.work.slug))
-      .toContain('pinecone')
-    expect(repository.listAdoptions().items.map(item => item.work.slug))
-      .toEqual(['mint', 'cloud', 'galaxy', 'chestnut', 'pinecone'])
-    expect(serialized).not.toContain('adoptionMethod')
-    expect(serialized).not.toContain('eventName')
-    expect(serialized).not.toContain('eventTime')
+    const home = () => repository.getHomeAggregate().currentAdoptions.items.map(item => item.work.slug)
+    expect(home()).toEqual(['pinecone', 'mint', 'cloud'])
+    const directory = repository.listAdoptions()
+    const items = listHomeAdoptionWorks(sqlite).toReversed().map(work => ({ id: work.id, expectedVersion: work.version }))
+    const reordered = saveHomeAdoptionOrder(sqlite, items)
+    expect(home()).toEqual(['galaxy', 'cloud', 'mint'])
+    expect(() => saveHomeAdoptionOrder(sqlite, items)).toThrow(expect.objectContaining({ reason: 'VERSION_CONFLICT' }))
+    expect(repository.listAdoptions()).toEqual(directory)
+    const first = reordered[0]!
+    updateManagedWorkPresentation(sqlite, first.id, first.version, { showInHomeAdoptions: false })
+    expect(home()).toEqual(['cloud', 'mint', 'pinecone'])
+    expect(listHomeAdoptionWorks(sqlite).map(work => work.homeAdoptionOrder)).toEqual([0, 1, 2])
   })
 })

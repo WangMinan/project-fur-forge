@@ -36,6 +36,7 @@ async function seedSmokeCatalog(page: import('@playwright/test').Page) {
       species: '犬科',
       purpose: 'adoption',
       adoptionStatus: 'available',
+      homeAdoptionOrder: 0,
       featured: false,
       sortOrder: 1,
       adoptionCover: { alt: '云雀横版领养封面', width: 1920, height: 1080 },
@@ -47,6 +48,7 @@ async function seedSmokeCatalog(page: import('@playwright/test').Page) {
       species: '龙',
       purpose: 'adoption',
       adoptionStatus: 'adopted',
+      homeAdoptionOrder: null,
       featured: true,
       sortOrder: 2,
       adoptionCover: { alt: '月桂横版领养封面', width: 1920, height: 1080 },
@@ -620,6 +622,7 @@ test('首页领养图片支持斜向触屏切换且轻点仍进入详情', async
     characterName: `领养${index}`,
     purpose: 'adoption' as const,
     adoptionStatus: 'available' as const,
+    homeAdoptionOrder: index,
     adoptionCover: { alt: `领养封面${index}`, width: 3200, height: 1800 },
     photos: [],
   }))
@@ -1107,7 +1110,7 @@ test('作品上传显示真实 XHR determinate 进度，并可发布和下架', 
   await page.goto(`${adminBaseURL}/admin/works`)
   const workRow = page.locator('tbody tr').filter({ hasText: 'Smoke 发布作品' })
   await expect(workRow.getByLabel('设为代表作品')).toBeDisabled()
-  await expect(workRow).toContainText('需先上传至少一张竖版出厂照')
+  await expect(workRow).toContainText('需竖版出厂照')
 })
 
 test('隐私、服务条款和开源软件声明可读', async ({ page }) => {

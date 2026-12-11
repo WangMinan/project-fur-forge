@@ -17,6 +17,7 @@ interface SeedWorkCommon {
   slug: `e2e-public-${string}`
   characterName: string
   species?: string
+  homeAdoptionOrder?: number | null
   featured?: boolean
   sortOrder?: number
   priceCnyMinor?: number

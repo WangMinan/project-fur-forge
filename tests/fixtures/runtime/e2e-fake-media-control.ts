@@ -43,6 +43,7 @@ interface ControlBody {
     characterName: string
     species?: string
     purpose?: 'commission' | 'showcase' | 'adoption'
+    homeAdoptionOrder?: number | null
     featured?: boolean
     sortOrder?: number
     publicationStatus?: 'draft' | 'published'
@@ -337,9 +338,9 @@ export default defineEventHandler(async (event) => {
         INSERT INTO works (
           id, slug, character_name, species, purpose, adoption_status, artist,
           price_amount_minor, price_currency,
-          publication_status, sort_order, featured,
+          publication_status, sort_order, featured, home_adoption_order, show_in_home_adoptions,
           published_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         workId,
         work.slug,
@@ -353,6 +354,9 @@ export default defineEventHandler(async (event) => {
         publicationStatus,
         work.sortOrder ?? index,
         work.featured ? 1 : 0,
+        adoption && (work.designSheet || work.adoptionCover) && work.homeAdoptionOrder !== null
+          ? work.homeAdoptionOrder ?? index : null,
+        Number(work.homeAdoptionOrder !== null),
         publicationStatus === 'published' ? publishedAt : null,
         now,
         now,

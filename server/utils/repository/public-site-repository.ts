@@ -33,7 +33,7 @@ import type {
   PublicWorkListDto,
   PublicWorkSummaryDto,
 } from '../../../shared/types/contracts'
-import { PUBLIC_FEATURED_LIMIT } from '../../../shared/constants/featured'
+import { PUBLIC_FEATURED_LIMIT, PUBLIC_HOME_ADOPTION_LIMIT } from '../../../shared/constants/featured'
 import { getDatabase } from '../database'
 import {
   toSafePublicAlt,
@@ -70,6 +70,7 @@ export interface PublicSiteRepository {
 }
 
 interface PublishedWorkRow {
+  homeAdoptionOrder: number | null
   showInAdoptions: number
   imageCompositionVersion: number
   showAdoptionCoverInDetail: number
@@ -107,6 +108,7 @@ interface SnapshotEntry {
   showDesignSheetInDetail: boolean
   adoptionSourceAssetId?: string
   adoptionCatalog: PublicWorkSummaryDto['card'] | null
+  homeAdoptionOrder: number | null
   homeAdoption: PublicWorkSummaryDto['card'] | null
   featuredSummary: PublicWorkSummaryDto | null
   adoption: {
@@ -167,7 +169,7 @@ function loadPublishedWorks(sqlite: Database.Database) {
       price_amount_minor AS priceAmountMinor,
       price_currency AS priceCurrency,
       publication_status AS publicationStatus,
-      sort_order AS sortOrder, featured,
+      sort_order AS sortOrder, featured, home_adoption_order AS homeAdoptionOrder,
       updated_at AS updatedAt
     FROM works
     WHERE publication_status = 'published'
@@ -266,7 +268,8 @@ function snapshot(
       showAdoptionCoverInDetail: Boolean(row.showAdoptionCoverInDetail), showDesignSheetInDetail: Boolean(row.showDesignSheetInDetail),
       ...(selected ? { adoptionSourceAssetId: selected.assetId } : {}),
       adoptionCatalog: row.showInAdoptions ? catalogCover : null,
-      homeAdoption: adoption && (adoption.status === 'available' || row.showInAdoptions)
+      homeAdoptionOrder: row.homeAdoptionOrder,
+      homeAdoption: adoption && row.homeAdoptionOrder !== null
         ? (composed ? cardFor(selected, 'home-adoption') : selectedLegacy)
         : null,
       featuredSummary: featuredCard ? { ...summary, card: featuredCard } : null,
@@ -333,8 +336,7 @@ function homeAggregate(
   try {
     const entriesSnapshot = snapshot(sqlite, mediaBaseUrl, appEnv)
     featured = featuredEntries(entriesSnapshot).map(entry => entry.featuredSummary!)
-    // 可领养优先，同状态按最近更新排序。
-    currentAdoptions = adoptionItems(entriesSnapshot, 'home').slice(0, 3)
+    currentAdoptions = adoptionItems(entriesSnapshot, 'home').slice(0, PUBLIC_HOME_ADOPTION_LIMIT)
   }
   catch (error) {
     featuredAvailable = false
@@ -374,7 +376,9 @@ function adoptionItems(entries: readonly SnapshotEntry[], placement: 'catalog' |
     .filter((entry): entry is SnapshotEntry & { adoption: NonNullable<SnapshotEntry['adoption']> } => (
       entry.adoption !== null && Boolean(placement === 'home' ? entry.homeAdoption : entry.adoptionCatalog)
     ))
-    .toSorted(comparePublicAdoptions)
+    .toSorted(placement === 'home'
+      ? (a, b) => a.homeAdoptionOrder! - b.homeAdoptionOrder! || a.id.localeCompare(b.id)
+      : comparePublicAdoptions)
     .map((entry): PublicAdoptionListItemDto => publicAdoptionListItemDtoSchema.parse({
       work: {
         ...entry.summary.work,

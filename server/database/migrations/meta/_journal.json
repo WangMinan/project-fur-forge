@@ -442,6 +442,13 @@
       "when": 1796860800000,
       "tag": "0062_adoption_catalog_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1796947200000,
+      "tag": "0063_home_adoption_order",
+      "breakpoints": true
     }
   ]
 }

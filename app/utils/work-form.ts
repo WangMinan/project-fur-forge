@@ -13,6 +13,7 @@ export { PUBLIC_FEATURED_LIMIT }
 export interface WorkBasicsForm {
   artist: string
   adoptionStatus: AdoptionStatus | ''
+  showInHomeAdoptions?: boolean
   showInAdoptions?: boolean
   characterName: string
   featured: boolean
@@ -57,6 +58,8 @@ export function workFormFromDto(dto: ManagedWorkDto): WorkBasicsForm {
   return {
     artist: adoption?.artist ?? '',
     adoptionStatus: adoption?.adoptionStatus ?? '',
+    ...(adoption && (hasAdoptionArtwork(adoption) || !adoption.showInHomeAdoptions)
+      ? { showInHomeAdoptions: adoption.showInHomeAdoptions } : {}),
     ...(adoption && hasAdoptionArtwork(adoption) ? { showInAdoptions: adoption.showInAdoptions } : {}),
     characterName: dto.characterName,
     featured: dto.featured,
@@ -117,6 +120,7 @@ export function toWorkFieldsPayload(form: WorkBasicsForm): WorkFields {
       ...base,
       purpose: 'adoption',
       adoptionStatus: form.adoptionStatus,
+      ...(form.showInHomeAdoptions !== undefined ? { showInHomeAdoptions: form.showInHomeAdoptions } : {}),
       ...(form.showInAdoptions !== undefined ? { showInAdoptions: form.showInAdoptions } : {}),
       artist: form.artist.trim() || null,
       priceCnyMinor: parseCnyYuanInput(form.priceYuan).minorUnits ?? null,
@@ -140,6 +144,7 @@ export function workFormSnapshot(form: WorkBasicsForm) {
   return JSON.stringify({
     ...base,
     adoptionStatus: form.adoptionStatus,
+    showInHomeAdoptions: form.showInHomeAdoptions ?? true,
     showInAdoptions: form.showInAdoptions,
     artist: form.artist.trim() || null,
     priceCnyMinor: price.error ? form.priceYuan.trim() : price.minorUnits ?? null,

@@ -6,7 +6,8 @@ import {
   type FeaturedMove,
 } from '~/utils/featured-order'
 
-export function useFeaturedWorkOrder() {
+export function useFeaturedWorkOrder(collection: 'featured' | 'home-adoptions' = 'featured') {
+  const endpoint = collection === 'featured' ? '/api/admin/v1/works/featured-order' : '/api/admin/v1/works/home-adoption-order'
   const adminApi = useAdminApi()
   const items = ref<WorkListItemDto[]>([])
   const status = ref<'error' | 'loading' | 'ready'>('loading')
@@ -17,7 +18,7 @@ export function useFeaturedWorkOrder() {
     status.value = 'loading'
     error.value = null
     try {
-      const result = await adminApi('/api/admin/v1/works/featured-order', {
+      const result = await adminApi(endpoint, {
         schema: featuredWorkOrderResponseSchema,
       })
       items.value = result.data
@@ -46,7 +47,7 @@ export function useFeaturedWorkOrder() {
     pendingId.value = id
     error.value = null
     try {
-      const result = await adminApi('/api/admin/v1/works/featured-order', {
+      const result = await adminApi(endpoint, {
         method: 'PUT',
         body: {
           payload: {
@@ -66,13 +67,13 @@ export function useFeaturedWorkOrder() {
       }
       if (
         caught instanceof AdminApiError
-        && caught.reason === 'FEATURED_ORDER_CONFLICT'
+        && (caught.reason === 'FEATURED_ORDER_CONFLICT' || caught.reason === 'VERSION_CONFLICT')
       ) {
         await load()
-        error.value = '精选作品或版本已在其他地方变化，已重新加载，请再操作一次。'
+        error.value = '作品选择或版本已在其他地方变化，已重新加载，请再操作一次。'
         return
       }
-      error.value = '代表作品顺序未保存，请稍后重试。'
+      error.value = '顺序未保存，请稍后重试。'
     }
     finally {
       pendingId.value = null
