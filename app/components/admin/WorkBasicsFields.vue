@@ -86,27 +86,13 @@ function errorFor(key: keyof WorkFormErrors) {
         <p v-if="errorFor('slug')" id="f-slug-error" class="field__error">{{ errorFor('slug') }}</p>
       </div>
 
-      <div class="field field--wide">
+      <div class="field" :class="{ 'field--wide': form.purpose !== 'adoption' }">
         <label class="field__label" for="f-purpose">内部用途 <span aria-hidden="true">*</span></label>
         <AdminSelect id="f-purpose" v-model="form.purpose" :disabled="disabled" :options="purposeOptions" />
         <p class="field__hint">仅管理端可见；领养作品会额外启用领养状态、画师、价格和横版封面。</p>
       </div>
 
       <template v-if="form.purpose === 'adoption'">
-        <div class="field">
-          <label class="field__label" for="f-artist">画师</label>
-          <input
-            id="f-artist"
-            v-model="form.artist"
-            class="field__input"
-            maxlength="100"
-            :disabled="disabled"
-            :aria-invalid="errorFor('artist') ? 'true' : undefined"
-            :aria-describedby="errorFor('artist') ? 'f-artist-hint f-artist-error' : 'f-artist-hint'"
-          >
-          <p id="f-artist-hint" class="field__hint">绘制设定图的画师公开署名；填写后显示在领养列表和详情，留空不显示。</p>
-          <p v-if="errorFor('artist')" id="f-artist-error" class="field__error">{{ errorFor('artist') }}</p>
-        </div>
         <div class="field">
           <label class="field__label" for="f-adoption-status">领养状态 <span aria-hidden="true">*</span></label>
           <AdminSelect
@@ -124,21 +110,18 @@ function errorFor(key: keyof WorkFormErrors) {
         </div>
 
         <div class="field">
-          <label class="checkbox">
-            <input
-              v-model="form.showInAdoptions"
-              class="checkbox__input"
-              type="checkbox"
-              role="switch"
-              :disabled="disabled || (!hasAdoptionArtwork && !form.showInAdoptions)"
-              :aria-invalid="errorFor('showInAdoptions') ? 'true' : undefined"
-              aria-describedby="f-adoption-catalog-hint"
-            >
-            <span>在设定领养页面展示</span>
-          </label>
-          <p id="f-adoption-catalog-hint" :class="errorFor('showInAdoptions') ? 'field__error' : 'field__hint'">
-            {{ hasAdoptionArtwork ? '控制设定领养目录的展示。已领养角色开启后，也可在首页展示。' : ADOPTION_CATALOG_MEDIA_HINT }}
-          </p>
+          <label class="field__label" for="f-artist">画师</label>
+          <input
+            id="f-artist"
+            v-model="form.artist"
+            class="field__input"
+            maxlength="100"
+            :disabled="disabled"
+            :aria-invalid="errorFor('artist') ? 'true' : undefined"
+            :aria-describedby="errorFor('artist') ? 'f-artist-hint f-artist-error' : 'f-artist-hint'"
+          >
+          <p id="f-artist-hint" class="field__hint">绘制设定图的画师公开署名；填写后显示在领养列表和详情，留空不显示。</p>
+          <p v-if="errorFor('artist')" id="f-artist-error" class="field__error">{{ errorFor('artist') }}</p>
         </div>
         <div class="field">
           <label class="field__label" for="f-price">价格（人民币元）</label>
@@ -154,6 +137,39 @@ function errorFor(key: keyof WorkFormErrors) {
           >
           <p id="f-price-hint" class="field__hint">填写后仅在作品详情公开，已领养后仍显示；留空不显示。</p>
           <p v-if="errorFor('price')" id="f-price-error" class="field__error">{{ errorFor('price') }}</p>
+        </div>
+        <div class="field">
+          <label class="checkbox">
+            <input
+              v-model="form.showInAdoptions"
+              class="checkbox__input"
+              type="checkbox"
+              role="switch"
+              :disabled="disabled || (!hasAdoptionArtwork && !form.showInAdoptions)"
+              :aria-invalid="errorFor('showInAdoptions') ? 'true' : undefined"
+              aria-describedby="f-adoption-catalog-hint"
+            >
+            <span>在设定领养页面展示</span>
+          </label>
+          <p id="f-adoption-catalog-hint" :class="errorFor('showInAdoptions') ? 'field__error' : 'field__hint'">
+            {{ hasAdoptionArtwork ? '收录到设定领养目录。' : ADOPTION_CATALOG_MEDIA_HINT }}
+          </p>
+        </div>
+        <div class="field">
+          <label class="checkbox">
+            <input
+              :checked="form.showInHomeAdoptions ?? true"
+              class="checkbox__input"
+              type="checkbox"
+              :disabled="disabled || (!hasAdoptionArtwork && form.showInHomeAdoptions === false)"
+              aria-describedby="f-home-adoption-hint"
+              @change="form.showInHomeAdoptions = ($event.target as HTMLInputElement).checked"
+            >
+            <span>在首页设定领养展示</span>
+          </label>
+          <p id="f-home-adoption-hint" class="field__hint">
+            {{ hasAdoptionArtwork ? '在作品管理的「首页设定领养」中调整顺序。' : '保存设定图或领养横版封面后才可展示。' }}
+          </p>
         </div>
       </template>
 

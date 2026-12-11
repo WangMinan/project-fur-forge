@@ -34,10 +34,12 @@ useSeoMeta({
 
 const adminApi = useAdminApi()
 const route = useRoute()
-const activeTab = computed(() => route.query.tab === 'featured' ? 'featured' : 'all')
+const activeTab = computed(() => route.query.tab === 'home-adoptions' ? 'home-adoptions' : route.query.tab === 'featured' ? 'featured' : 'all')
 const status = ref<'error' | 'loading' | 'ready'>('loading')
 const works = ref<WorkListItemDto[]>([])
 const featuredOrder = useFeaturedWorkOrder()
+const homeOrder = useFeaturedWorkOrder('home-adoptions')
+const order = computed(() => activeTab.value === 'home-adoptions' ? homeOrder : featuredOrder)
 const {
   filteredWorks,
   filtersActive,
@@ -75,11 +77,11 @@ const featuredCount = computed(() => works.value.filter(work => work.featured).l
 /**
  * 列表缩略图用哪张资产。
  *
- * 领养作品优先使用出厂主图，缺失时以独立横版封面作管理缩略图。
+ * 领养作品优先使用出厂主图，缺失时使用领养横版封面或设定图。
  */
 function thumbAssetId(work: WorkListItemDto) {
   return work.primaryAssetId
-    ?? (work.purpose === 'adoption' ? work.adoptionCoverAssetId : null)
+    ?? (work.purpose === 'adoption' ? work.adoptionCoverAssetId ?? work.designSheetAssetId : null)
 }
 
 function adoptionSummary(work: WorkListItemDto) {
@@ -142,7 +144,7 @@ async function loadWorks() {
 /** 已发布作品也走展示设置接口；完整作品字段仍保留下架门禁。 */
 async function updateOrdering(
   work: WorkListItemDto,
-  patch: { featured: boolean },
+  patch: { featured: boolean } | { showInHomeAdoptions: boolean },
 ) {
   if (orderingPendingId.value !== null) {
     return
@@ -154,7 +156,7 @@ async function updateOrdering(
       method: 'PUT',
       body: {
         expectedVersion: work.version,
-        payload: { featured: patch.featured },
+        payload: patch,
       },
       schema: managedWorkResponseSchema,
     })
@@ -165,7 +167,7 @@ async function updateOrdering(
       return
     }
     actionError.value = {
-      title: '代表作品设置未保存',
+      title: '展示设置未保存',
       message: workApiErrorText(error, '保存失败，请刷新后重试。'),
     }
     // 原生 checkbox 在 change 后会先改变 DOM 状态；失败时重新读取服务端真值，
@@ -177,8 +179,10 @@ async function updateOrdering(
   }
 }
 
-async function removeFeatured(work: WorkListItemDto) {
-  if (featuredRemovingId.value !== null || featuredOrder.pendingId.value !== null) {
+async function removeFromOrder(work: WorkListItemDto) {
+  const selectedOrder = order.value
+  const home = activeTab.value === 'home-adoptions'
+  if (featuredRemovingId.value !== null || selectedOrder.pendingId.value !== null) {
     return
   }
   actionError.value = null
@@ -188,21 +192,21 @@ async function removeFeatured(work: WorkListItemDto) {
       method: 'PUT',
       body: {
         expectedVersion: work.version,
-        payload: { featured: false },
+        payload: home ? { showInHomeAdoptions: false } : { featured: false },
       },
       schema: managedWorkResponseSchema,
     })
-    await featuredOrder.load()
+    await selectedOrder.load()
   }
   catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
       return
     }
     actionError.value = {
-      title: '未移出代表作品',
+      title: '作品未移出',
       message: workApiErrorText(error, '保存失败，已保留原顺序，请重新加载后重试。'),
     }
-    await featuredOrder.load()
+    await selectedOrder.load()
   }
   finally {
     featuredRemovingId.value = null
@@ -241,8 +245,9 @@ async function deleteWork() {
 }
 
 watch(activeTab, (tab) => {
-  if (tab === 'featured') {
-    void featuredOrder.load()
+  actionError.value = null
+  if (tab !== 'all') {
+    void order.value.load()
   }
   else {
     void loadWorks()
@@ -256,7 +261,7 @@ watch(activeTab, (tab) => {
       <AdminPageHeader
         title="作品管理"
         :meta="activeTab === 'all' && status === 'ready' ? `共 ${works.length} 件作品`
-          : activeTab === 'featured' && featuredOrder.status.value === 'ready' ? `共 ${featuredOrder.items.value.length} 件代表作品` : undefined"
+          : activeTab !== 'all' && order.status.value === 'ready' ? `共 ${order.items.value.length} 件` : undefined"
       >
         <AdminAction to="/admin/works/new" variant="primary">创建作品</AdminAction>
       </AdminPageHeader>
@@ -272,6 +277,11 @@ watch(activeTab, (tab) => {
           class="works-tabs__item"
           :aria-current="activeTab === 'featured' ? 'page' : undefined"
         >代表作品</NuxtLink>
+        <NuxtLink
+          to="/admin/works?tab=home-adoptions"
+          class="works-tabs__item"
+          :aria-current="activeTab === 'home-adoptions' ? 'page' : undefined"
+        >首页设定领养</NuxtLink>
       </nav>
       <div v-if="actionError" class="admin-feedback" role="alert">
         <strong>{{ actionError.title }}</strong>
@@ -327,7 +337,7 @@ watch(activeTab, (tab) => {
       <template v-else-if="activeTab === 'all' && status === 'ready'">
         <AdminListTable
           label="作品管理表格"
-          :columns="['作品', '物种', '用途', '代表作品', '发布状态', '媒体', '发布阻断', '操作']"
+          :columns="['作品 / 物种', '用途', '代表作品', '首页设定领养', '发布状态', '媒体', '操作']"
         >
           <tr v-for="work in visibleWorks" :key="work.id">
             <td>
@@ -347,10 +357,10 @@ watch(activeTab, (tab) => {
                   <NuxtLink :to="`/admin/works/${work.id}`" class="works-table__link">
                     {{ work.characterName }}
                   </NuxtLink>
+                  <small class="works-table__species">{{ work.species }}</small>
                 </span>
               </div>
             </td>
-            <td class="works-table__species">{{ work.species }}</td>
             <td>
               <span class="works-table__purpose">{{ WORK_PURPOSE_LABELS[work.purpose] }}</span>
               <span v-if="adoptionSummary(work)" class="works-table__adoption">
@@ -362,36 +372,37 @@ watch(activeTab, (tab) => {
                 scope="table"
                 :work="work"
                 :limit-reached="featuredCount >= PUBLIC_FEATURED_LIMIT"
-                :pending="orderingPendingId === work.id"
+                :pending="orderingPendingId === work.id" :locked="orderingPendingId !== null"
                 @update="updateOrdering(work, $event)"
               />
+            </td>
+            <td>
+              <AdminWorkOrderingControls
+                v-if="work.purpose === 'adoption'"
+                home-adoption scope="table" :work="work" :pending="orderingPendingId === work.id" :locked="orderingPendingId !== null"
+                @update="updateOrdering(work, $event)"
+              />
+              <span v-else aria-label="不适用">—</span>
             </td>
             <td>
               <AdminStatusBadge
                 :tone="PUBLICATION_TONES[work.publicationStatus]"
                 :label="PUBLICATION_STATUS_LABELS[work.publicationStatus]"
               />
+              <span v-if="work.publicationStatus !== 'published'" class="works-table__blockers">{{ blockerSummary(work) }}</span>
             </td>
             <td>
-              <span class="works-table__media">
-                横版封面 {{ work.purpose === 'adoption' && work.adoptionCoverAssetId ? '有' : work.purpose === 'adoption' ? '无' : '—' }}
-                · 设定图 {{ work.purpose === 'adoption' && work.designSheetAssetId ? '有' : work.purpose === 'adoption' ? '无' : '—' }}
-                · 出厂照 {{ work.studioPhotoCount }}/5
-              </span>
               <span class="works-table__media-links">
                 <NuxtLink
                   v-if="work.purpose === 'adoption'"
                   :to="`/admin/works/${work.id}#adoption-cover`"
-                >横版封面</NuxtLink>
+                >封面 {{ work.adoptionCoverAssetId ? '有' : '无' }}</NuxtLink>
                 <NuxtLink
                   v-if="work.purpose === 'adoption'"
                   :to="`/admin/works/${work.id}#design-sheet`"
-                >设定图</NuxtLink>
-                <NuxtLink :to="`/admin/works/${work.id}#studio-photos`">出厂照</NuxtLink>
+                >设定图 {{ work.designSheetAssetId ? '有' : '无' }}</NuxtLink>
+                <NuxtLink :to="`/admin/works/${work.id}#studio-photos`">出厂照 {{ work.studioPhotoCount }}/5</NuxtLink>
               </span>
-            </td>
-            <td>
-              <span class="works-table__blockers">{{ blockerSummary(work) }}</span>
             </td>
             <td>
               <div class="works-table__actions">
@@ -437,7 +448,12 @@ watch(activeTab, (tab) => {
                     scope="card"
                     :work="work"
                     :limit-reached="featuredCount >= PUBLIC_FEATURED_LIMIT"
-                    :pending="orderingPendingId === work.id"
+                    :pending="orderingPendingId === work.id" :locked="orderingPendingId !== null"
+                    @update="updateOrdering(work, $event)"
+                  />
+                  <AdminWorkOrderingControls
+                    v-if="work.purpose === 'adoption'"
+                    home-adoption scope="card" :work="work" :pending="orderingPendingId === work.id" :locked="orderingPendingId !== null"
                     @update="updateOrdering(work, $event)"
                   />
                   <p class="works-card__row works-card__row--muted">
@@ -483,15 +499,16 @@ watch(activeTab, (tab) => {
       </template>
 
       <AdminFeaturedWorkOrderPanel
-        v-if="activeTab === 'featured'"
-        :error="featuredOrder.error.value"
-        :items="featuredOrder.items.value"
-        :pending-id="featuredOrder.pendingId.value"
+        v-if="activeTab !== 'all'"
+        :home-adoption="activeTab === 'home-adoptions'"
+        :error="order.error.value"
+        :items="order.items.value"
+        :pending-id="order.pendingId.value"
         :removing-id="featuredRemovingId"
-        :status="featuredOrder.status.value"
-        @move="featuredOrder.move"
-        @reload="featuredOrder.load"
-        @remove="removeFeatured"
+        :status="order.status.value"
+        @move="order.move"
+        @reload="order.load"
+        @remove="removeFromOrder"
       />
 
       <AdminConfirmDialog
@@ -515,6 +532,7 @@ watch(activeTab, (tab) => {
 /* 页头、主操作与表格样式来自 admin-base.css 的 .admin-list-* 共用类。 */
 
 .works-tabs {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--admin-space-1);
   width: fit-content;
@@ -661,18 +679,15 @@ watch(activeTab, (tab) => {
   color: var(--admin-text-secondary);
 }
 
-.works-table__media {
-  display: block;
-  white-space: nowrap;
-  color: var(--admin-text-secondary);
-}
-
 .works-table__media-links {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--admin-space-2);
   margin-top: var(--admin-space-1);
   font-size: var(--admin-font-xs);
 }
+
+.works-table__media-links a { white-space: nowrap; }
 
 .works-table__blockers {
   display: block;
@@ -722,6 +737,7 @@ watch(activeTab, (tab) => {
 
 .works-card__body {
   min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--admin-space-2);

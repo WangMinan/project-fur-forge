@@ -59,6 +59,8 @@ interface AdoptionCoverInput {
 interface WorkRow {
   adoptionStatus: 'available' | 'adopted' | null
   showInAdoptions: number
+  showInHomeAdoptions: number
+  homeAdoptionOrder: number | null
   hasAdoptionArtwork: number
   artist: string | null
   characterName: string
@@ -80,21 +82,26 @@ interface FeaturedOrderRow {
   version: number
 }
 
+function hasAdoptionArtworkSql(owner: 'work' | 'works') {
+  return `EXISTS (
+      SELECT 1 FROM work_assets AS r JOIN assets AS a ON a.id = r.asset_id
+      WHERE r.work_id = ${owner}.id AND r.role IN ('design_sheet', 'adoption_cover')
+        AND a.role = r.role AND a.status = 'READY'
+    )`
+}
+
 const selectWork = `
   SELECT
     id, version, slug, character_name AS characterName,
     species, purpose,
     adoption_status AS adoptionStatus, artist,
     COALESCE(show_in_adoptions, adoption_status = 'available', 0) AS showInAdoptions,
-    EXISTS (
-      SELECT 1 FROM work_assets AS r JOIN assets AS a ON a.id = r.asset_id
-      WHERE r.work_id = works.id AND r.role IN ('design_sheet', 'adoption_cover')
-        AND a.role = r.role AND a.status = 'READY'
-    ) AS hasAdoptionArtwork,
+    ${hasAdoptionArtworkSql('works')} AS hasAdoptionArtwork,
     price_amount_minor AS priceAmountMinor,
     price_currency AS priceCurrency,
     publication_status AS publicationStatus,
-    sort_order AS sortOrder, featured
+    show_in_home_adoptions AS showInHomeAdoptions,
+    sort_order AS sortOrder, featured, home_adoption_order AS homeAdoptionOrder
   FROM works
 `
 
@@ -247,6 +254,7 @@ function managedWork(
     characterName: row.characterName,
     species: row.species,
     purpose: row.purpose,
+    homeAdoptionOrder: row.homeAdoptionOrder,
     sortOrder: row.sortOrder,
     featured: Boolean(row.featured),
     publicationStatus: row.publicationStatus,
@@ -256,6 +264,7 @@ function managedWork(
     ? {
         ...base,
         adoptionStatus: row.adoptionStatus,
+        showInHomeAdoptions: Boolean(row.showInHomeAdoptions),
         showInAdoptions: Boolean(row.showInAdoptions && row.hasAdoptionArtwork),
         artist: row.artist,
         adoptionCover: adoptionCover(sqlite, row.id),
@@ -288,6 +297,35 @@ function featuredOrderRows(sqlite: Database.Database) {
     WHERE featured = 1
     ORDER BY sort_order, id
   `).all() as FeaturedOrderRow[]
+}
+
+// Called inside the same transaction as the versioned work write.
+function homeAdoptionOrderFor(sqlite: Database.Database, work: WorkRow, selected: boolean | undefined) {
+  if (selected === undefined) return work.homeAdoptionOrder
+  if (selected) {
+    if (work.purpose !== 'adoption' || !work.hasAdoptionArtwork) {
+      throw new ServiceError(409, 'CONFLICT', ADOPTION_CATALOG_MEDIA_HINT, 'ADOPTION_CATALOG_MEDIA_REQUIRED')
+    }
+    return work.homeAdoptionOrder ?? sqlite.prepare(
+      'SELECT COALESCE(MAX(home_adoption_order), -1) + 1 FROM works',
+    ).pluck().get() as number
+  }
+  if (work.homeAdoptionOrder !== null) {
+    sqlite.prepare(`
+      UPDATE works SET home_adoption_order = home_adoption_order - 1, version = version + 1
+      WHERE home_adoption_order > ?
+    `).run(work.homeAdoptionOrder)
+  }
+  return null
+}
+
+function syncHomeAdoptionArtwork(sqlite: Database.Database, id: string) {
+  const work = requireWork(sqlite, id)
+  const selected = Boolean(work.hasAdoptionArtwork && work.showInHomeAdoptions)
+  if (selected !== (work.homeAdoptionOrder !== null)) {
+    const position = homeAdoptionOrderFor(sqlite, work, selected)
+    sqlite.prepare('UPDATE works SET home_adoption_order = ? WHERE id = ?').run(position, id)
+  }
 }
 
 function portraitStudioPhotoAssetId(
@@ -382,7 +420,9 @@ export function listManagedWorks(
       work.price_amount_minor AS priceAmountMinor,
       work.price_currency AS priceCurrency,
       work.publication_status AS publicationStatus,
-      work.sort_order AS sortOrder, work.featured,
+      work.show_in_home_adoptions AS showInHomeAdoptions,
+      work.sort_order AS sortOrder, work.featured, work.home_adoption_order AS homeAdoptionOrder,
+      ${hasAdoptionArtworkSql('work')} AS hasAdoptionArtwork,
       count(photo.asset_id) AS studioPhotoCount,
       max(CASE WHEN photo.is_primary = 1 THEN photo.asset_id END) AS primaryAssetId,
       (
@@ -433,6 +473,7 @@ export function listManagedWorks(
       species: row.species,
       purpose: row.purpose,
       publicationStatus: row.publicationStatus,
+      homeAdoptionOrder: row.homeAdoptionOrder,
       sortOrder: row.sortOrder,
       featured: Boolean(row.featured),
       studioPhotoCount: row.studioPhotoCount,
@@ -444,6 +485,8 @@ export function listManagedWorks(
           ...base,
           adoptionStatus: row.adoptionStatus,
           artist: row.artist,
+          showInHomeAdoptions: Boolean(row.showInHomeAdoptions),
+          hasAdoptionArtwork: Boolean(row.hasAdoptionArtwork),
           adoptionCoverAssetId: row.adoptionCoverAssetId,
           designSheetAssetId: row.designSheetAssetId,
           priceCnyMinor: row.priceCurrency === 'CNY'
@@ -464,13 +507,17 @@ export function listFeaturedManagedWorks(
     ))
 }
 
-export function saveFeaturedManagedWorkOrder(
+function saveManagedWorkOrder(
   sqlite: Database.Database,
   items: readonly FeaturedWorkOrderItem[],
-  now = Date.now(),
+  collection: 'featured' | 'home-adoptions',
+  now: number,
 ) {
   sqlite.transaction(() => {
-    const current = featuredOrderRows(sqlite)
+    const home = collection === 'home-adoptions'
+    const current = home
+      ? sqlite.prepare('SELECT id, version FROM works WHERE home_adoption_order IS NOT NULL').all() as Pick<WorkRow, 'id' | 'version'>[]
+      : featuredOrderRows(sqlite)
     const submittedIds = items.map(item => item.id)
     const uniqueIds = new Set(submittedIds)
     const currentIds = new Set(current.map(row => row.id))
@@ -485,30 +532,48 @@ export function saveFeaturedManagedWorkOrder(
       throw new ServiceError(
         409,
         'CONFLICT',
-        'Featured work order changed.',
-        'FEATURED_ORDER_CONFLICT',
+        'Work order changed.',
+        home ? 'VERSION_CONFLICT' : 'FEATURED_ORDER_CONFLICT',
       )
     }
 
-    const update = sqlite.prepare(`
+    const update = sqlite.prepare(home ? `
+      UPDATE works SET home_adoption_order = ?, version = version + 1
+      WHERE id = ? AND version = ? AND home_adoption_order IS NOT NULL
+    ` : `
       UPDATE works
       SET sort_order = ?, version = version + 1, updated_at = ?
       WHERE id = ? AND version = ? AND featured = 1
     `)
     items.forEach((item, index) => {
-      const result = update.run(index, now, item.id, item.expectedVersion)
+      const result = home ? update.run(index, item.id, item.expectedVersion) : update.run(index, now, item.id, item.expectedVersion)
       if (result.changes !== 1) {
         throw new ServiceError(
           409,
           'CONFLICT',
-          'Featured work order changed.',
-          'FEATURED_ORDER_CONFLICT',
+          'Work order changed.',
+          home ? 'VERSION_CONFLICT' : 'FEATURED_ORDER_CONFLICT',
         )
       }
     })
   })()
 
-  return listFeaturedManagedWorks(sqlite)
+  return collection === 'featured' ? listFeaturedManagedWorks(sqlite) : listHomeAdoptionWorks(sqlite)
+}
+
+
+export function listHomeAdoptionWorks(sqlite: Database.Database) {
+  return listManagedWorks(sqlite)
+    .filter(work => work.homeAdoptionOrder !== null)
+    .toSorted((a, b) => a.homeAdoptionOrder! - b.homeAdoptionOrder! || a.id.localeCompare(b.id))
+}
+
+export function saveHomeAdoptionOrder(sqlite: Database.Database, items: readonly FeaturedWorkOrderItem[]) {
+  return saveManagedWorkOrder(sqlite, items, 'home-adoptions', Date.now())
+}
+
+export function saveFeaturedManagedWorkOrder(sqlite: Database.Database, items: readonly FeaturedWorkOrderItem[], now = Date.now()) {
+  return saveManagedWorkOrder(sqlite, items, 'featured', now)
 }
 
 export function getManagedWork(
@@ -524,7 +589,7 @@ export function createManagedWork(
   now = Date.now(),
 ) {
   const id = randomUUID()
-  if (input.purpose === 'adoption' && input.showInAdoptions) {
+  if (input.purpose === 'adoption' && (input.showInAdoptions || input.showInHomeAdoptions)) {
     throw new ServiceError(409, 'CONFLICT', ADOPTION_CATALOG_MEDIA_HINT, 'ADOPTION_CATALOG_MEDIA_REQUIRED')
   }
   if (input.featured) {
@@ -539,10 +604,10 @@ export function createManagedWork(
     sqlite.transaction(() => {
       sqlite.prepare(`
         INSERT INTO works (
-          id, slug, character_name, species, purpose, adoption_status, show_in_adoptions, artist,
+          id, slug, character_name, species, purpose, adoption_status, show_in_adoptions, show_in_home_adoptions, artist,
           price_amount_minor, price_currency,
           publication_status, sort_order, featured, image_composition_version, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, 0, 1, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, 0, 1, ?, ?)
       `).run(
         id,
         input.slug,
@@ -551,6 +616,7 @@ export function createManagedWork(
         input.purpose,
         input.purpose === 'adoption' ? input.adoptionStatus : null,
         input.purpose === 'adoption' ? Number(input.showInAdoptions ?? (input.adoptionStatus === 'available')) : null,
+        Number(input.purpose !== 'adoption' || (input.showInHomeAdoptions ?? true)),
         input.purpose === 'adoption' ? input.artist ?? null : null,
         input.purpose === 'adoption' ? input.priceCnyMinor : null,
         input.purpose === 'adoption' && input.priceCnyMinor !== null
@@ -602,6 +668,10 @@ export function updateManagedWork(
       assertNoWorkOperation(sqlite, id)
       const featuredIds = featuredIdsForMembership(sqlite, id, input.featured)
       const sortOrder = input.featured ? featuredIds.indexOf(id) : 0
+      // A full-form save may echo the default preference while still awaiting artwork.
+      const homeSelection = input.purpose === 'adoption' ? input.showInHomeAdoptions : false
+      const awaitingArtwork = homeSelection && current.showInHomeAdoptions && !current.hasAdoptionArtwork
+      const homeOrder = homeAdoptionOrderFor(sqlite, current, awaitingArtwork ? undefined : homeSelection)
       let showInAdoptions: number | null = null
       let catalogOnlyEdit = false
       if (input.purpose === 'adoption') {
@@ -611,8 +681,8 @@ export function updateManagedWork(
         const enteringAdopted = input.adoptionStatus === 'adopted' && current.adoptionStatus !== 'adopted'
         const previous = current.adoptionStatus === null ? input.adoptionStatus === 'available' : Boolean(current.showInAdoptions)
         showInAdoptions = Number(input.showInAdoptions ?? (!enteringAdopted && previous))
-        // 首页当前领养按 updated_at 排序。只切换目录展示时保留原顺序。
-        catalogOnlyEdit = showInAdoptions !== current.showInAdoptions
+        // 单独调整展示位置时保留目录的更新时间排序。
+        catalogOnlyEdit = (showInAdoptions !== current.showInAdoptions || homeOrder !== current.homeAdoptionOrder)
           && input.adoptionStatus === current.adoptionStatus && input.slug === current.slug
           && input.characterName === current.characterName && input.species === current.species
           && (input.artist === undefined || input.artist === current.artist)
@@ -621,7 +691,7 @@ export function updateManagedWork(
       const result = sqlite.prepare(`
         UPDATE works
         SET slug = ?, character_name = ?, species = ?, purpose = ?,
-            adoption_status = ?, show_in_adoptions = ?, artist = ?,
+            adoption_status = ?, show_in_adoptions = ?, home_adoption_order = ?, show_in_home_adoptions = ?, artist = ?,
             price_amount_minor = ?, price_currency = ?,
             sort_order = ?, featured = ?,
             version = version + 1, updated_at = CASE WHEN ? THEN updated_at ELSE ? END
@@ -633,6 +703,8 @@ export function updateManagedWork(
         input.purpose,
         input.purpose === 'adoption' ? input.adoptionStatus : null,
         showInAdoptions,
+        homeOrder,
+        input.purpose === 'adoption' ? Number(input.showInHomeAdoptions ?? current.showInHomeAdoptions) : 1,
         input.purpose === 'adoption' ? (input.artist === undefined ? current.artist : input.artist) : null,
         input.purpose === 'adoption' ? input.priceCnyMinor : null,
         input.purpose === 'adoption' && input.priceCnyMinor !== null
@@ -671,7 +743,7 @@ export function updateManagedWorkPresentation(
   sqlite: Database.Database,
   id: string,
   expectedVersion: number,
-  input: { [K in keyof WorkDisplaySettings]?: WorkDisplaySettings[K] | undefined } & { featured?: boolean | undefined, sortOrder?: number | undefined, mediaDescriptions?: Array<{ assetId: string, alt: string }> | undefined },
+  input: { [K in keyof WorkDisplaySettings]?: WorkDisplaySettings[K] | undefined } & { showInHomeAdoptions?: boolean | undefined, featured?: boolean | undefined, sortOrder?: number | undefined, mediaDescriptions?: Array<{ assetId: string, alt: string }> | undefined },
   now = Date.now(),
 ) {
   sqlite.transaction(() => {
@@ -686,14 +758,18 @@ export function updateManagedWorkPresentation(
     const previous = workDisplayState(sqlite, id)
     const changesDisplay = input.showAdoptionCoverInDetail !== undefined || input.showDesignSheetInDetail !== undefined || input.adoptionCoverSource !== undefined
     if (changesDisplay && current.purpose !== 'adoption') throw new ServiceError(400, 'VALIDATION_ERROR', '仅领养作品支持此展示设置')
+    if (input.showInHomeAdoptions !== undefined && current.purpose !== 'adoption') {
+      throw new ServiceError(400, 'VALIDATION_ERROR', '仅领养作品可在首页设定领养中展示。')
+    }
+    const homeOrder = homeAdoptionOrderFor(sqlite, current, input.showInHomeAdoptions)
     const before = displayMediaState(sqlite, id).visibleCount
     const featured = input.featured ?? Boolean(current.featured)
     if (featured && !current.featured) assertFeaturedPortraitPhoto(sqlite, id)
     const featuredIds = featuredIdsForMembership(sqlite, id, featured)
     const result = sqlite.prepare(`
-      UPDATE works SET sort_order=?,featured=?,show_adoption_cover_in_detail=?,show_design_sheet_in_detail=?,adoption_cover_source=?,
+      UPDATE works SET home_adoption_order=?,show_in_home_adoptions=?,sort_order=?,featured=?,show_adoption_cover_in_detail=?,show_design_sheet_in_detail=?,adoption_cover_source=?,
         version=version+1,updated_at=CASE WHEN ? THEN ? ELSE updated_at END WHERE id=? AND version=?
-    `).run(featured ? featuredIds.indexOf(id) : 0, featured ? 1 : 0,
+    `).run(homeOrder, Number(input.showInHomeAdoptions ?? current.showInHomeAdoptions), featured ? featuredIds.indexOf(id) : 0, featured ? 1 : 0,
       (input.showAdoptionCoverInDetail ?? previous.showAdoptionCoverInDetail) ? 1 : 0,
       (input.showDesignSheetInDetail ?? previous.showDesignSheetInDetail) ? 1 : 0,
       input.adoptionCoverSource ?? previous.adoptionCoverSource, input.featured !== undefined || input.mediaDescriptions !== undefined ? 1 : 0, now, id, expectedVersion)
@@ -764,6 +840,7 @@ export async function deleteManagedWork(
           id, actor_user_id, action, entity_type, entity_id, result, created_at
         ) VALUES (?, ?, 'WORK_DELETE', 'WORK', ?, 'SUCCESS', ?)
       `).run(randomUUID(), actorUserId, id, now)
+      homeAdoptionOrderFor(sqlite, current, false)
       if (current.featured) {
         normalizeFeaturedRows(
           sqlite,
@@ -885,6 +962,7 @@ export function replaceManagedDesignSheet(
       restoreWorkCompositions(sqlite, preserved)
       if (input) saveAssetCompositions(sqlite, workId, input.assetId, input.compositions)
       assertWorkDisplay(sqlite, workId, beforeCount > 0)
+      syncHomeAdoptionArtwork(sqlite, workId)
       const result = sqlite.prepare(`
         UPDATE works SET version = version + 1, updated_at = ?
         WHERE id = ? AND version = ? AND publication_status != 'published'
@@ -958,6 +1036,7 @@ export function replaceManagedAdoptionCover(
       restoreWorkCompositions(sqlite, preserved)
       if (input) saveAssetCompositions(sqlite, workId, input.assetId, input.compositions)
       assertWorkDisplay(sqlite, workId, beforeCount > 0)
+      syncHomeAdoptionArtwork(sqlite, workId)
       const result = sqlite.prepare(`
         UPDATE works SET version = version + 1, updated_at = ?
         WHERE id = ? AND version = ? AND publication_status != 'published'

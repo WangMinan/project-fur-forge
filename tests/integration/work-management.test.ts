@@ -638,6 +638,7 @@ describe('T22 work management', () => {
       adoptionStatus: 'available',
       priceCnyMinor: null,
     }, NOW)
+    expect(work).toMatchObject({ showInHomeAdoptions: true, homeAdoptionOrder: null })
     const firstId = '11111111-1111-4111-8111-111111111111'
     const secondId = '22222222-2222-4222-8222-222222222222'
     insertReadyWorkAsset(work.id, work.version, firstId, 'design_sheet')
@@ -652,6 +653,8 @@ describe('T22 work management', () => {
     )
     expect(saved).toMatchObject({
       version: 2,
+      showInHomeAdoptions: true,
+      homeAdoptionOrder: 0,
       designSheet: {
         assetId: firstId,
         alt: '角色完整设定图',
@@ -666,13 +669,15 @@ describe('T22 work management', () => {
       { assetId: secondId, alt: '过期版本替换' },
     )).toThrow(/stale/u)
 
+    const hidden = updateManagedWorkPresentation(sqlite, work.id, saved.version, { showInHomeAdoptions: false })
     const replaced = replaceManagedDesignSheet(
       sqlite,
       work.id,
-      saved.version,
+      hidden.version,
       { assetId: secondId, alt: '新版完整设定图' },
       NOW + 2,
     )
+    expect(replaced).toMatchObject({ showInHomeAdoptions: false, homeAdoptionOrder: null })
     expect(replaced.designSheet).toMatchObject({ assetId: secondId })
     expect(() => replaceManagedDesignSheet(
       sqlite,

@@ -13,7 +13,7 @@ export const PUBLICATION_STATUS_VALUES = ['draft', 'published', 'unpublished'] a
 export const workPurposeSchema = z.enum(WORK_PURPOSE_VALUES)
 export const publicationStatusSchema = z.enum(PUBLICATION_STATUS_VALUES)
 export const adoptionStatusSchema = z.enum(['available', 'adopted'])
-export const ADOPTION_CATALOG_MEDIA_HINT = '请先上传并保存设定图或领养横版封面，再开启目录展示。'
+export const ADOPTION_CATALOG_MEDIA_HINT = '请先上传并保存设定图或领养横版封面，再开启展示。'
 export const artistSchema = z.string().trim().max(100).transform(value => value || null).nullable()
 
 export const adoptionStatusReviewItemSchema = z.object({
@@ -55,6 +55,7 @@ export const workFieldsSchema = z.discriminatedUnion('purpose', [
     purpose: z.literal('adoption'),
     adoptionStatus: adoptionStatusSchema,
     showInAdoptions: z.boolean().optional(),
+    showInHomeAdoptions: z.boolean().optional(),
     artist: artistSchema.optional(),
     priceCnyMinor: z.number().int().positive().nullable(),
   }).strict(),
@@ -67,6 +68,7 @@ export const updateWorkRequestSchema = versionedRequestSchema(workFieldsSchema)
 export const updateWorkPresentationRequestSchema = versionedRequestSchema(
   z.object({
     featured: z.boolean().optional(),
+    showInHomeAdoptions: z.boolean().optional(),
     mediaDescriptions: z.array(z.object({
       assetId: resourceIdSchema,
       alt: z.string().trim().min(1).max(500),
@@ -74,7 +76,7 @@ export const updateWorkPresentationRequestSchema = versionedRequestSchema(
     ...workDisplaySettingsSchema.partial().shape,
     /** @deprecated 顺序只允许通过完整精选集合接口维护。 */
     sortOrder: z.number().int().nonnegative().optional(),
-  }).strict().refine(input => input.featured !== undefined || input.mediaDescriptions !== undefined || input.showAdoptionCoverInDetail !== undefined || input.showDesignSheetInDetail !== undefined || input.adoptionCoverSource !== undefined, '请选择需要更新的展示设置或图片说明'),
+  }).strict().refine(input => input.showInHomeAdoptions !== undefined || input.featured !== undefined || input.mediaDescriptions !== undefined || input.showAdoptionCoverInDetail !== undefined || input.showDesignSheetInDetail !== undefined || input.adoptionCoverSource !== undefined, '请选择需要更新的展示设置或图片说明'),
 )
 export const deleteWorkRequestSchema = versionedRequestSchema(z.object({}).strict())
 export const deleteWorkResponseSchema = apiSuccessSchema(
@@ -167,6 +169,7 @@ export const managedStudioPhotoDtoSchema = studioPhotoBaseSchema.extend({
 
 const managedWorkBaseSchema = mutableWorkBaseSchema.extend({
   sortOrder: z.number().int().nonnegative(),
+  homeAdoptionOrder: z.number().int().nonnegative().nullable().default(null),
   imageCompositionVersion: z.number().int().min(0).max(1).default(0),
   showAdoptionCoverInDetail: z.boolean().default(true),
   showDesignSheetInDetail: z.boolean().default(true),
@@ -181,6 +184,7 @@ export const managedWorkDtoSchema = z.discriminatedUnion('purpose', [
   managedWorkBaseSchema.extend({
     purpose: z.literal('adoption'),
     adoptionStatus: adoptionStatusSchema.nullable(),
+    showInHomeAdoptions: z.boolean(),
     showInAdoptions: z.boolean(),
     adoptionCover: managedAdoptionCoverDtoSchema.nullable(),
     designSheet: managedDesignSheetDtoSchema.nullable(),
@@ -203,6 +207,8 @@ export const workListItemDtoSchema = z.discriminatedUnion('purpose', [
   workListItemBaseSchema.extend({
     purpose: z.literal('adoption'),
     adoptionStatus: adoptionStatusSchema.nullable(),
+    hasAdoptionArtwork: z.boolean(),
+    showInHomeAdoptions: z.boolean(),
     adoptionCoverAssetId: resourceIdSchema.nullable(),
     designSheetAssetId: resourceIdSchema.nullable(),
     artist: artistSchema.default(null),
@@ -220,6 +226,7 @@ export const publicSafeWorkPreviewDtoSchema = z.discriminatedUnion('purpose', [
   publicSafeWorkPreviewBaseSchema.extend({
     purpose: z.literal('adoption'),
     adoptionStatus: adoptionStatusSchema.nullable(),
+    showInHomeAdoptions: z.boolean(),
     showInAdoptions: z.boolean(),
     adoptionCover: managedAdoptionCoverDtoSchema.nullable(),
     designSheet: managedDesignSheetDtoSchema.nullable(),
@@ -248,7 +255,7 @@ export const featuredWorkOrderRequestSchema = z.object({
   if (new Set(ids).size !== ids.length) {
     context.addIssue({
       code: 'custom',
-      message: '精选作品不能重复',
+      message: '排序列表中的作品不能重复',
       path: ['payload', 'items'],
     })
   }
