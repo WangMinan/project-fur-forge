@@ -1,6 +1,6 @@
 {
   "generatorScope": "installed-production-snapshot",
-  "packageCount": 790,
+  "packageCount": 718,
   "licenseCounts": [
     {
       "license": "(BSD-3-Clause OR GPL-2.0)",
@@ -28,11 +28,11 @@
     },
     {
       "license": "Apache-2.0",
-      "count": 36
+      "count": 25
     },
     {
       "license": "BlueOak-1.0.0",
-      "count": 13
+      "count": 10
     },
     {
       "license": "BSD",
@@ -40,7 +40,7 @@
     },
     {
       "license": "BSD-2-Clause",
-      "count": 11
+      "count": 5
     },
     {
       "license": "BSD-3-Clause",
@@ -60,11 +60,11 @@
     },
     {
       "license": "ISC",
-      "count": 43
+      "count": 40
     },
     {
       "license": "MIT",
-      "count": 659
+      "count": 610
     },
     {
       "license": "MIT OR Apache-2.0",
