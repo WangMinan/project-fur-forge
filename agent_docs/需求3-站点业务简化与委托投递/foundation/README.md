@@ -34,8 +34,8 @@
 - 官方联系方式只维护：独立邮箱、`qq`、`qq_group`。
 - `douyin`、`xiaohongshu`、`bilibili` 不再作为可配置平台，不在公开页、管理端、Schema、DTO、测试或目标持久模型中保留槽位。
 - 三类退役平台的账号值不迁移到备注或隐藏字段；其二维码引用移除后，失去引用的 `contact_qr` 资产按现有媒体清理规则删除。
-- OSS Bucket CORS 继续保持当前 `AllowedOrigin=*`，不要求收紧为精确 Origin，也不把 wildcard 作为门禁失败。
-- 应用自己的匿名 API 继续校验 Origin、Content-Type、token、TTL、限流、蜜罐和一次性消费；OSS CORS 通配不能替代这些校验。
+- 2026-12-20 起按[媒体策略](../../需求1-兽装工作室主页/requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)限制原图桶的直传来源、方法及请求头，衍生桶无直连 CORS。
+- 应用自己的匿名 API 继续校验 Origin、Content-Type、token、TTL、限流、蜜罐和一次性消费；OSS CORS 不能替代这些校验。
 - 公开端取消“尽量少动效”的旧审美限制，但必须保留 `prefers-reduced-motion`。
 - Hero 四个集合独立维护：`home|commission × landscape|portrait`；首页集合允许 1–5 张已启用图片轮播，委托集合每方向同时只启用 1 张、允许全部停用后替换。
 - 桌面 Hero：中文主标题居中；`DITE DOG` 与 slogan 位于下一行左右两侧。
@@ -96,7 +96,7 @@
 - 称呼、手机号、QQ、身高、体重、内部备注和设定图均为私有数据。
 - 匿名上传不得放宽管理员 `upload_sessions.created_by`、CSRF 或 owner 约束；使用独立短时、一次性会话。
 - 复用既有 OSS 条件 PUT、HEAD、MD5/SHA-256、MIME、尺寸、图片解码和清理基础函数。
-- OSS Bucket CORS 继续保持 `AllowedOrigin=*`，不新增精确 public/admin Origin 收紧任务，不设置“禁止 wildcard”的生产门禁。
+- 云端配置和应用的 Origin 校验分别核对，见[变更记录](../implementation/notes/2026-12-20-OSS-CORS.md)。
 - 匿名请求仍必须校验应用 API Origin、Content-Type、body size、token、TTL、限流、蜜罐和一次性消费。
 - 私有字段不得进入公开 DTO、HTML、URL、analytics、普通日志、错误文本或真实测试 fixture。
 - 管理图片预览必须认证、短时、`Cache-Control: no-store`。
@@ -122,5 +122,5 @@
 - 不增加多图委托设定提交。
 - 不建设通用 CMS、富文本、页面搭建器或第三方搜索服务。
 - 不删除 `commission_email_action`、`contact_qq` 兼容列或其它未被用户明确授权的数据；`contact_douyin` 已因本轮明确取消抖音维护而进入迁移删除范围。
-- 不把 OSS CORS 收紧为精确 Origin，不把通配 `*` 视为验收失败。
+- 本轮产品开发不改 OSS 预检脚本。
 - 不移除 reduced-motion、键盘、焦点管理和双 Host 安全边界。

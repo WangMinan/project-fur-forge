@@ -4,6 +4,8 @@
 > **状态**：阶段 A 本地就绪；A1～A3、A4 本地演练与独立 focused Review 已完成，生产 T07/GATE-A 待执行。
 > **修订**：永久退役提前为第一发布单元；增加 Hero collection version、歧义状态人工复核；OSS CORS 保持通配且不作门禁；官方渠道收缩为邮箱、QQ、QQ群。
 
+> **2026-12-20 更新**　下文通配 CORS 仅记录原阶段决策。当前配置与复验见[直传变更记录](../implementation/notes/2026-12-20-OSS-CORS.md)。
+
 ## 1. 总路线
 
 ```text

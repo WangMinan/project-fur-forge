@@ -46,7 +46,7 @@ ESA 首次开启同账号私有 OSS 回源后，由阿里云使用 STS 临时令
 - `.env` 中现有一套阿里云 AK/SK 同时完成 OSS 与 ESA 业务所需操作；预检只验证业务能力，不把控制面权限拒绝当作凭据门禁；
 - `public-media` 通过 ESA 可读取已知 READY 衍生对象，公开响应不出现原始 OSS 域名或私有 Object Key；
 - 应用新写入网页衍生 Bucket 的生产对象不包含私有原图、处理源或管理预览；既有 `dev/web/**` 等本地测试衍生对象可以保留，预检不要求它们登记在当前生产数据库中，也不删除它们；
-- CORS 只验证实际管理 origin 的条件 PUT 所需方法/头可用；允许暂时使用通配 Origin/Header，不要求衍生 Bucket 无 CORS；过期、篡改、错误 MD5 和越权 Key 前缀仍有明确失败；
+- 脚本只验证管理 Origin 的条件 PUT 方法和请求头，仍能接受通配规则，且不检查衍生桶 CORS。脚本通过后仍需对照[当前配置](../requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)核对两桶。过期、篡改、错误 MD5 和越权 Key 前缀仍应明确失败。
 - ESA 客户端 HTTPS 正常，ECS origin 为 HTTP/80，宿主机只监听 80，公网 3000/443 不可达；
 - 管理 Host、`/api/**`、登录、会话、写操作和健康检查绕过共享缓存；公开 SSR HTML 首版绕过共享缓存；静态资源与不可变媒体按规则缓存。
 

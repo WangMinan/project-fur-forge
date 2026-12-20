@@ -36,7 +36,7 @@
      `project-furry-forge-public` 都是 private；
    - 两只都开启 Bucket Block Public Access；
    - 历史 Object ACL、Bucket Policy 没有遗留公开权限；
-   - 私有 Bucket 的 CORS 能让正式管理 Origin 完成条件 PUT；排障期允许通配 Origin/Header，预检不要求衍生 Bucket 删除 CORS；
+   - 按[媒体策略](../agent_docs/需求1-兽装工作室主页/requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)核对原图桶四个精确来源及条件 PUT 请求头，网页衍生桶不配置直连 CORS。现有预检仅检查管理 Origin 的上传能力，完整复核见[验证记录](../agent_docs/需求3-站点业务简化与委托投递/implementation/notes/2026-12-20-OSS-CORS.md)。
    - 既有 `dev/web/**` 等本地测试衍生对象可以保留，预检不会因它们未登记在生产数据库而停止，也不会清理它们；
    - 私有永久原图没有会误删它的生命周期规则。
 5. **ESA 缓存与防护**

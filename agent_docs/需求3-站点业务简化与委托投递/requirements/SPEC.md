@@ -1,9 +1,9 @@
 # 需求规格：站点业务简化与委托投递
 
 > **角色**：需求3实现和评审的产品、数据、媒体、隐私与验收真理来源。
-> **状态**：用户决策已锁定；代码尚未开始。
+> **状态**：需求已关闭，后续基线见[当前状态](../STATE.md)。
 > **基线**：继承需求1安全/媒体/部署基线和需求2仍适用的二维码媒体链、名称搜索。
-> **修订**：2026-08-15，修正实施顺序、Hero 并发域、领养状态迁移、文案删除边界；按用户追加口径保留 OSS CORS 通配并将官方渠道收缩为邮箱、QQ、QQ群。
+> **修订**：2026-12-20，更新 OSS 直传配置，覆盖 2026-08-15 的通配约定。
 
 ## 1. 目标
 
@@ -25,7 +25,7 @@
 - 第三方验证码；
 - 返图/动态只读归档或搜索引擎兼容跳转；
 - 自动从其它图片裁切领养横版头图；
-- 把 OSS CORS 收紧为精确 Origin 或以禁止 `*` 作为安全门禁。
+- 改动已有 OSS 生产预检的判定逻辑。
 
 ## 3. 品牌、固定文案与官方联系方式
 
@@ -388,7 +388,7 @@ commission/showcase 不变：仍必须至少一张 READY `studio_photo` 且恰�
 - 独立上传会话，TTL ≤ 10 分钟，一次消费；
 - 应用 API 精确校验 Origin、Content-Type、body size、token、限流和蜜罐；
 - MD5、SHA-256、MIME、字节、尺寸和图片解码验证；
-- OSS Bucket CORS 继续保持现网 `AllowedOrigin=*`，不要求改成 public/admin 精确 Origin，不把 wildcard 作为验收失败；
+- 原图桶允许官网、后台及两个指定的本地开发来源发起条件 PUT，具体来源和请求头见[媒体策略](../../需求1-兽装工作室主页/requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)。网页衍生桶无直连 CORS 规则；
 - 条件 PUT 不使用浏览器 Cookie 或 credentialed CORS；
 - 私有设定图不生成 PUBLIC variant、不进 ESA；
 - 过期/失败/未消费对象可清理；
@@ -452,7 +452,7 @@ commission/showcase 不变：仍必须至少一张 READY `studio_photo` 且恰�
 
 已答补充：
 
-- OSS CORS：保持当前通配 `*`，不作为门禁；
+- OSS CORS 按第 10.3 节配置，既有预检仍只检查管理端条件 PUT 能力；
 - 联系方式：只维护邮箱、QQ、QQ群，删除抖音、小红书、Bilibili 当前契约。
 
 ## 15. 验收
@@ -489,7 +489,7 @@ commission/showcase 不变：仍必须至少一张 READY `studio_photo` 且恰�
 
 - [ ] 一张图端到端上传、完成、消费、提交成功。
 - [ ] 应用层 Origin、限流、蜜罐、过期、重复消费和清理有覆盖。
-- [ ] OSS CORS 仍为 `AllowedOrigin=*`，且不设置精确 Origin/禁止 wildcard 门禁。
+- [ ] 核对两桶 CORS 配置并分别验证允许和拒绝的预检请求，见[复验记录](../implementation/notes/2026-12-20-OSS-CORS.md)。
 - [ ] 管理列表、详情、状态、备注和 409 有覆盖。
 - [ ] PII 不进入公开面、URL、analytics、普通日志和错误。
 - [ ] FAQ 已删除，`commission_email_action` 未被误删。
