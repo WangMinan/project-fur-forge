@@ -24,14 +24,16 @@ FROM base AS deps
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-# fetch 不执行项目或依赖脚本；源码尚未复制也不会触发 nuxt prepare。
+# 只预取依赖，构建阶段再按 allowBuilds 运行安装脚本。
 # 复制 pnpm-workspace.yaml 是必要条件：其中的 allowBuilds/strictDepBuilds
 # 决定哪些依赖安装脚本可执行；遗漏它会在 CI 中触发 ERR_PNPM_IGNORED_BUILDS。
-RUN pnpm fetch --frozen-lockfile --store-dir=/pnpm/store
+RUN pnpm fetch --ignore-scripts --frozen-lockfile --store-dir=/pnpm/store
 
 # ---------- build：离线安装、执行允许的构建脚本并生成生产产物 ----------
 FROM base AS build
 
+# pnpm 离线校验供应链策略还需要 fetch 获取的注册表元数据。仅复制到构建阶段。
+COPY --from=deps /root/.cache/pnpm /root/.cache/pnpm
 COPY --from=deps /pnpm/store /pnpm/store
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY . .
