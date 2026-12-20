@@ -2,7 +2,7 @@
 
 > **角色**：定义 contract 完成后的目标持久模型、DTO 和媒体身份。
 > **状态**：目标已锁定；T01～T06 的品牌、代码、清理工具、持久 Contract、本地演练和独立 focused Review 已回填，生产 T07 待执行。
-> **修订**：增加 Hero collection 版本域、明确领养状态人工迁移、沿用既有 `detail` usage、保留 `commission_email_action`；官方渠道收缩为 `qq | qq_group`，FAQ 字段已从目标模型删除，OSS CORS 保持通配且不进入模型门禁。
+> **修订**：增加 Hero collection 版本域、明确领养状态人工迁移、沿用既有 `detail` usage、保留 `commission_email_action`；官方渠道收缩为 `qq | qq_group`，FAQ 字段已从目标模型删除，OSS CORS 不进入模型门禁。
 
 ## 1. 最终数据域
 
@@ -339,7 +339,7 @@ commission_upload_sessions
 - 不保存 IP、UA、Referer 或表单字段；
 - failure code/stage 尽量复用现有上传错误集合。
 
-OSS CORS 不进入持久模型或 Schema 门禁。当前运维目标继续为 `AllowedOrigin=*`；应用层 Origin 校验仍在公开 API 路由完成。
+OSS CORS 属于[云端配置](../../需求1-兽装工作室主页/requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)，不进入持久模型或 Schema 门禁。公开 API 路由仍校验 Origin。
 
 ## 7. `site_content` 与官方渠道
 

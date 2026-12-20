@@ -335,7 +335,7 @@
 - 数据库不持久化原始 OSS 签名 URL，日志/错误/审计不记录 Secret 或私有 Object Key；
 - ESA 缓存键忽略无业务意义的查询参数，公开页不能使用 `x-oss-process`；ESA 节点可按不可变 Key 长缓存，媒体域名不得在源站 404/故障时继续提供已下架旧图片。
 
-生产预检对 CORS 只验证实际管理 Origin 的条件 PUT 能力，允许阶段 F 暂时使用通配 Origin/Header；通配本身不作为部署阻断，衍生 Bucket 是否配置 CORS 也不作为门禁。该放宽不改变条件签名、MD5、禁止覆盖、Key 前缀、private+BPA 或原站匿名 403 等边界。
+阶段 F 的预检只验证管理 Origin 的条件 PUT 能力，曾允许通配配置。2026-12-20 起的实际配置见[媒体策略](MEDIA-PUBLICATION-POLICY.md#oss-cors)。条件签名、MD5、禁止覆盖、Key 前缀、private+BPA 和原站匿名 403 等边界保持不变。
 
 返图公开变体使用独立用途和配方，例如：
 

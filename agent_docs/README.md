@@ -23,7 +23,7 @@
 | 需求13 · 领养价格与画师展示 | 本地实现与验证完成；待用户验收 | [STATE](需求13-领养价格与画师展示/STATE.md) · [SPEC](需求13-领养价格与画师展示/requirements/SPEC.md) · [TASKS](需求13-领养价格与画师展示/implementation/TASKS.md) |
 | 需求14 · 在线文本维护 | 用户已验收；授权PR合并与出包 | [STATE](需求14-在线文本维护/STATE.md) · [SPEC](需求14-在线文本维护/requirements/SPEC.md) · [TASKS](需求14-在线文本维护/implementation/TASKS.md) |
 | 需求15 · 确认弹窗与快速检查 | 用户已验收；授权PR合并与出包 | [STATE](需求15-确认弹窗与快速检查/STATE.md) · [SPEC](需求15-确认弹窗与快速检查/requirements/SPEC.md) · [TASKS](需求15-确认弹窗与快速检查/implementation/TASKS.md) |
-| 需求16 · 公开仓库清理与源码许可 | 用户确认；隔离清理与验证中 | [STATE](需求16-公开仓库清理与源码许可/STATE.md) · [SPEC](需求16-公开仓库清理与源码许可/requirements/SPEC.md) · [TASKS](需求16-公开仓库清理与源码许可/implementation/TASKS.md) |
+| 需求16 · 公开仓库清理与源码许可 | 主分支清理与新克隆复验已完成，平台副本另计 | [STATE](需求16-公开仓库清理与源码许可/STATE.md) · [SPEC](需求16-公开仓库清理与源码许可/requirements/SPEC.md) · [TASKS](需求16-公开仓库清理与源码许可/implementation/TASKS.md) |
 | 需求17 · 后台录入已有委托 | 本地实现与自动验证完成；已提供本地预览 | [STATE](需求17-后台录入已有委托/STATE.md) · [SPEC](需求17-后台录入已有委托/requirements/SPEC.md) · [TASKS](需求17-后台录入已有委托/implementation/TASKS.md) |
 | 需求18 · 大图手动构图 | 用户已验收 | [STATE](需求18-大图手动构图/STATE.md) · [SPEC](需求18-大图手动构图/requirements/SPEC.md) · [TASKS](需求18-大图手动构图/implementation/TASKS.md) |
 | 需求19 · 已领养作品发布 | 用户已验收 | [STATE](需求19-已领养作品发布/STATE.md) · [SPEC](需求19-已领养作品发布/requirements/SPEC.md) · [TASKS](需求19-已领养作品发布/implementation/TASKS.md) |
@@ -40,6 +40,7 @@
 | 图片构图与详情显隐 | 需求6 SPEC 明确列出拟覆盖条款；本地已实现；生产生效状态以实际部署记录为准 |
 | 领养价格与署名 | 需求13 [SPEC](需求13-领养价格与画师展示/requirements/SPEC.md) 局部覆盖需求7的详情价格禁用；首页与列表价格继续隐藏；画师仅领养目录和详情显示。 |
 | 公开站语言、X 联系与价格/SEO | 需求7 [SPEC](需求7-公开站中英切换/requirements/SPEC.md) 定义无前缀中英切换、中文 fallback、右上角语言按钮、X 分流及价格/SEO 修正；继承需求6构图与详情显隐，明确覆盖旧公开价格和相关联系条款。当前本地已实现，验证/发布状态以需求7 STATE 为准 |
+| OSS 浏览器直传与 ESA 回源 | [当前允许来源](需求1-兽装工作室主页/requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors) · [2026-12-20 变更与验证](需求3-站点业务简化与委托投递/implementation/notes/2026-12-20-OSS-CORS.md) |
 | 部署、恢复与云验证 | [DEPLOYMENT](../docs/DEPLOYMENT.md)、[生产发布手册](需求1-兽装工作室主页/implementation/PRODUCTION-LAUNCH-HANDBOOK.md)；发布事实只认对应执行证据 |
 | 停机维护页与代理错误 | [需求8 SPEC](需求8-ESA故障维护页/requirements/SPEC.md)、[ESA/Nginx 维护说明](../deploy/esa/MAINTENANCE.md)；HTML 导航兜底，业务 5xx 透传；函数与宿主机配置独立于应用镜像发布 |
 

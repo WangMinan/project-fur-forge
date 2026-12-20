@@ -55,7 +55,7 @@ SDK 初始化、请求和异常处理参考[阿里云 TypeScript SDK samples 的
 1. 把临时 wildcard 路由收敛为正式公开/管理精确 Host；ESA 与 Nginx 都拒绝未知 Host。
 2. 保持客户端 HTTPS 强制、ECS 回源 HTTP/80；生产启用源站保护后，ECS 80 只允许 ESA 回源地址。
 3. `public-media` 保持同账号私有 OSS 回源，origin 精确指向网页衍生 Bucket。该授权由 ESA 使用 STS 完成，业务应用不参与；不要配置自定义边缘鉴权、签名查询参数、媒体鉴权 Key/TTL 或业务侧 STS。
-4. 两只 Bucket 切为 private + BPA；核对历史 Object ACL、Bucket Policy、CORS 和生命周期规则。CORS 在排障期可以保持通配 Origin/Header，只需确保正式管理 Origin 的条件 PUT 可用；衍生 Bucket 是否存在 CORS 不作为预检阻断。
+4. 两只 Bucket 保持 private + BPA，核对历史 Object ACL、Bucket Policy、CORS 和生命周期规则。按[媒体策略](../requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)核对原图桶精确来源和请求头、衍生桶无直连 CORS。不要沿用首次排障时的通配配置。
 5. 按 `deploy/esa/cache-policy.json` 的优先级配置缓存：管理 Host 与 `/api/**`/会话/写操作绕过，公开 SSR HTML 初始绕过，`/_nuxt/**` 缓存 365 天，`public-media` 的 `prod/web/**` 节点缓存 30 天、浏览器缓存 7 天并忽略全部无业务意义 query；404 缓存 60 秒，禁止源站错误或 404 时提供 stale。其他媒体路径拒绝。
 6. 记录现有全权限阿里云 AK/SK 的权限边界和保管位置；OSS 与 ESA API 共用该凭据，不创建第二套 ESA AccessKey。preflight 只验证本任务实际所需的 OSS/ESA 能力，不以控制面拒绝作为通过条件。
 
