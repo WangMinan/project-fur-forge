@@ -200,7 +200,7 @@ describe('manual commissions', () => {
       expected = snapshot(before)
     }
     finally { before.sqlite.close() }
-    await migrateDatabase(file)
+    await migrateDatabase(file, { migrationsFolder: migrationsThrough(file, '0064_optional_commission_phone') })
     const after = openDatabase(file)
     try {
       expect(snapshot(after)).toEqual(expected)
@@ -210,9 +210,9 @@ describe('manual commissions', () => {
     finally { after.sqlite.close() }
   })
 
-  it('keeps public pending-phone rejection when a manual application exists, and rejects admin upload consumption by visitors', async () => {
+  it('blocks website submissions by pending manual QQ alone, and rejects admin upload consumption by visitors', async () => {
     const phone = { countryCode: '+86' as const, number: '19900000119' }
-    createManualCommission(database.sqlite, actor, { requestId: randomUUID(), fields: { ...fields(), phone } })
+    createManualCommission(database.sqlite, actor, { requestId: randomUUID(), fields: { ...fields(), phone, qq: '88001199' } })
     const storage = new FakeMediaStorage()
     const bytes = Buffer.alloc(32); Buffer.from('89504e470d0a1a0a', 'hex').copy(bytes); bytes.writeUInt32BE(64, 16); bytes.writeUInt32BE(64, 20)
     const expected = { contentType: 'image/png' as const, byteSize: bytes.length, width: 64, height: 64,
@@ -222,7 +222,9 @@ describe('manual commissions', () => {
     const completed = await completeCommissionUpload(database.sqlite, storage, created.session.uploadSessionId, created.token, created.session.version)
     const input = { adultConfirmed: true as const, privacyNoticeAcknowledged: true as const, nickname: '虚构官网投递', species: '犬',
       phone, qq: '88001199', heightCm: 170, weightKg: 60, uploadSessionId: completed.uploadSessionId, expectedUploadVersion: completed.version }
-    expect(() => createCommissionSubmission(database.sqlite, input, created.token)).toThrow('pending')
+    expect(() => createCommissionSubmission(database.sqlite, { ...input, phone: null }, created.token))
+      .toThrow(expect.objectContaining({ statusCode: 409, reason: 'COMMISSION_QQ_PENDING' }))
+    expect(createCommissionSubmission(database.sqlite, { ...input, qq: '88001200' }, created.token)).toHaveProperty('receiptCode')
     const manual = await createCommissionUpload(database.sqlite, storage, { appEnv: 'test' }, expected, { actorUserId: actor })
     expect(() => createCommissionSubmission(database.sqlite, { ...input, uploadSessionId: manual.session.uploadSessionId, expectedUploadVersion: manual.session.version }, manual.token)).toThrow('not found')
   })

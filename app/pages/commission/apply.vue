@@ -63,10 +63,6 @@ const errors = reactive<Record<FieldKey, string>>({
   weightKg: '',
 })
 const submitAttempted = shallowRef(false)
-const rejectedPhone = shallowRef<string | null>(null)
-watch(() => form.phone, () => {
-  if (rejectedPhone.value !== null) { errors.phone = ''; rejectedPhone.value = null }
-})
 const validationErrorCount = computed(() => Object.values(errors).filter(Boolean).length)
 const validationSummary = useTemplateRef<HTMLElement>('validationSummary')
 const file = shallowRef<File | null>(null)
@@ -74,6 +70,13 @@ const previewUrl = ref<string | null>(null)
 const stage = ref<Stage>('idle')
 const progress = ref<number | null>(null)
 const submitError = ref<string | null>(null)
+const rejectedQq = shallowRef<string | null>(null)
+watch(() => form.qq, () => {
+  if (rejectedQq.value === null) return
+  rejectedQq.value = null
+  errors.qq = ''
+  submitError.value = null
+})
 const submissionUncertain = shallowRef(false)
 const receiptCode = ref<string | null>(null)
 const activeSession = shallowRef<{
@@ -99,6 +102,7 @@ const stageText = computed(() => ({
 })[stage.value])
 
 function clearErrors() {
+  rejectedQq.value = null
   for (const key of Object.keys(errors) as FieldKey[]) {
     errors[key] = ''
   }
@@ -106,7 +110,7 @@ function clearErrors() {
 }
 
 function validateField(key: FieldKey) {
-  if (key === 'phone' && rejectedPhone.value === form.phone && errors.phone) return
+  if (key === 'qq' && rejectedQq.value === form.qq && errors.qq) return
   errors[key] = ''
   if (key === 'nickname' && (!form.nickname.trim() || form.nickname.trim().length > 50)) {
     errors.nickname = '请填写 1–50 字称呼'
@@ -342,10 +346,10 @@ async function submit() {
       submitError.value = '尚未确认本次申请是否提交成功，请勿重复提交。表单和图片仍保留在本页，请联系工作室核对。'
       return
     }
-    if (responseStatus(error) === 409 && responseReason(error) === 'COMMISSION_PHONE_PENDING') {
+    if (responseStatus(error) === 409 && responseReason(error) === 'COMMISSION_QQ_PENDING') {
       stage.value = 'idle'
-      rejectedPhone.value = form.phone
-      errors.phone = '该手机号已有待处理的委托申请，请等待处理后再提交'
+      rejectedQq.value = form.qq
+      errors.qq = '该 QQ 号已有待处理的委托申请，请等待处理后再提交'
       submitError.value = '未重复提交：请等待当前申请处理完成。'
       return
     }

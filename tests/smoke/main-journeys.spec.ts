@@ -174,7 +174,7 @@ test('代表作品左对齐与七张详情图的横竖屏触控和溢出', async
 
 async function fillCommission(
   page: import('@playwright/test').Page,
-  input: { nickname: string, phone: string },
+  input: { nickname: string, phone: string, qq: string },
 ) {
   await page.goto(`${publicBaseURL}/commission/apply`)
   await expect(page.getByRole('heading', { level: 1, name: '提交委托申请' })).toBeVisible()
@@ -182,7 +182,7 @@ async function fillCommission(
   await page.getByLabel(/称呼/u).fill(input.nickname)
   await page.getByLabel(/物种/u).fill('犬科')
   await page.getByLabel(/中国大陆手机号/u).fill(input.phone)
-  await page.getByLabel(/^QQ/u).fill('999999')
+  await page.getByLabel(/^QQ/u).fill(input.qq)
   await page.getByLabel(/身高/u).fill('170')
   await page.getByLabel(/体重/u).fill('60.5')
   await expect(page.getByLabel(/称呼/u)).toHaveValue(input.nickname)
@@ -768,6 +768,7 @@ test('委托申请成功并且私有设定图不生成公开对象', async ({ pa
   }
   await fillCommission(page, {
     nickname: 'Smoke 成功申请',
+    qq: '999991',
     phone: '',
   })
   const phone = page.locator('#commission-phone')
@@ -796,10 +797,11 @@ test('委托申请成功并且私有设定图不生成公开对象', async ({ pa
   await expect(page.getByText('申请已收到')).toBeVisible()
 })
 
-test('同手机号待处理申请拒绝重复提交并保留所选图片', async ({ page }) => {
+test('同 QQ 待处理申请保留图片，修改 QQ 后同手机号可以提交', async ({ page }) => {
   await resetFakeMedia(page)
   await fillCommission(page, {
     nickname: 'Smoke 首次申请',
+    qq: '999992',
     phone: '19900000002',
   })
   await confirmCommission(page)
@@ -808,21 +810,31 @@ test('同手机号待处理申请拒绝重复提交并保留所选图片', async
 
   await fillCommission(page, {
     nickname: 'Smoke 重复申请',
-    phone: '19900000002',
+    qq: '999992',
+    phone: '',
   })
   await confirmCommission(page)
   await page.getByRole('button', { name: '确认提交' }).click()
-  await expect(page.getByText('该手机号已有待处理的委托申请')).toBeVisible()
-  await page.getByLabel(/中国大陆手机号/u).focus()
-  await page.getByLabel(/中国大陆手机号/u).press('Tab')
-  await expect(page.getByText('该手机号已有待处理的委托申请')).toBeVisible()
+  const qq = page.locator('#commission-qq')
+  const error = page.locator('#commission-qq-error')
+  await expect(error).toContainText('该 QQ 号已有待处理的委托申请')
+  await qq.focus()
+  await qq.press('Tab')
+  await page.locator('#commission-phone').fill('19900000002')
+  await expect(error).toBeVisible()
   await expect(page.getByAltText('所选设定图预览')).toBeVisible()
+  await qq.fill('999993')
+  await expect(error).toHaveCount(0)
+  await expect(page.getByText('未重复提交', { exact: false })).toHaveCount(0)
+  await page.getByRole('button', { name: '确认提交' }).click()
+  await expect(page.getByText('申请已收到')).toBeVisible()
+  expect((await fakeMediaState(page)).putRecords).toHaveLength(2)
 })
 
 test('申请已写入但响应丢失时保留输入且不重复提交', async ({ page }) => {
   await resetFakeMedia(page)
   const nickname = 'Smoke 回执响应丢失'
-  await fillCommission(page, { nickname, phone: '19900000004' })
+  await fillCommission(page, { nickname, phone: '19900000004', qq: '999994' })
   await confirmCommission(page)
   let submissions = 0
   await page.route('**/api/public/v1/commission-submissions', async (route) => {
@@ -858,7 +870,7 @@ test('管理端对已拒绝申请先脱敏 dry-run，再单条删除', async ({ 
   const nickname = `Smoke 删除-${Date.now().toString(36)}`
   const phone = '19900000003'
   const qq = '999999'
-  await fillCommission(page, { nickname, phone })
+  await fillCommission(page, { nickname, phone, qq })
   await confirmCommission(page)
   await page.getByRole('button', { name: '确认提交' }).click()
   await expect(page.getByText('申请已收到')).toBeVisible()

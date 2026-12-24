@@ -32,6 +32,7 @@ import {
   failCommissionUpload,
   findCommissionSubmission,
   findCommissionUpload,
+  hasPendingCommissionForQq,
   insertCommissionUpload,
   listCommissionSubmissionRows,
   updateCommissionSubmissionRow,
@@ -543,22 +544,18 @@ export function createCommissionSubmission(
     throw new ServiceError(409, 'CONFLICT', 'Commission upload has expired.')
   }
 
-  const phoneNumber = input.phone?.number ?? null
-  const hasPendingPhone = () => phoneNumber !== null && Number(sqlite.prepare(`
-    SELECT count(*)
-    FROM commission_submissions
-    WHERE phone_country_code = '+86' AND phone_number = ? AND status = 'pending'
-  `).pluck().get(phoneNumber)) > 0
-
-  if (hasPendingPhone()) {
-    throw new ServiceError(
-      409,
-      'CONFLICT',
-      'A pending commission submission already exists for this phone number.',
-      'COMMISSION_PHONE_PENDING',
-    )
+  function assertNoPendingQq() {
+    if (hasPendingCommissionForQq(sqlite, input.qq)) {
+      throw new ServiceError(
+        409,
+        'CONFLICT',
+        'A pending commission submission already exists for this QQ number.',
+        'COMMISSION_QQ_PENDING',
+      )
+    }
   }
 
+  assertNoPendingQq()
   for (let attempt = 0; attempt < COMMISSION_RECEIPT_ATTEMPTS; attempt += 1) {
     const receiptCode = (options.receiptCode ?? randomReceiptCode)(attempt)
     try {
@@ -580,14 +577,7 @@ export function createCommissionSubmission(
         if (assetReady !== 1) {
           throw new ServiceError(409, 'CONFLICT', 'Commission upload cannot be submitted.')
         }
-        if (hasPendingPhone()) {
-          throw new ServiceError(
-            409,
-            'CONFLICT',
-            'A pending commission submission already exists for this phone number.',
-            'COMMISSION_PHONE_PENDING',
-          )
-        }
+        assertNoPendingQq()
         const submissionId = options.id ?? randomUUID()
         sqlite.prepare(`
           INSERT INTO commission_submissions (
@@ -600,7 +590,7 @@ export function createCommissionSubmission(
           receiptCode,
           input.nickname,
           input.species,
-          phoneNumber,
+          input.phone?.number ?? null,
           input.qq,
           input.heightCm,
           Math.round(input.weightKg * 10),
@@ -627,15 +617,8 @@ export function createCommissionSubmission(
       if (error instanceof ServiceError) {
         throw error
       }
-      // 数据库唯一索引是并发兜底；只向调用方返回稳定原因，不回显手机号。
-      if (hasPendingPhone()) {
-        throw new ServiceError(
-          409,
-          'CONFLICT',
-          'A pending commission submission already exists for this phone number.',
-          'COMMISSION_PHONE_PENDING',
-        )
-      }
+      // 数据库唯一索引是并发兜底；只向调用方返回稳定原因，不回显 QQ 号。
+      assertNoPendingQq()
       const collided = sqlite.prepare(`
         SELECT count(*) FROM commission_submissions WHERE receipt_code = ?
       `).pluck().get(receiptCode) as number

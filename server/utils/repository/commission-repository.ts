@@ -187,6 +187,12 @@ export function listCommissionSubmissionRows(
   `).all(...(status ? [status] : [])) as CommissionSubmissionRow[]
 }
 
+export function hasPendingCommissionForQq(sqlite: Database.Database, qq: string) {
+  return Boolean(sqlite.prepare(`
+    SELECT 1 FROM commission_submissions WHERE qq = ? AND status = 'pending' LIMIT 1
+  `).get(qq))
+}
+
 export function findCommissionSubmission(
   sqlite: Database.Database,
   id: string,

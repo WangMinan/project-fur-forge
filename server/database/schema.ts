@@ -425,8 +425,8 @@ export const commissionSubmissions = sqliteTable('commission_submissions', {
   check('commission_deletion_lease', sql`${table.deletionLeaseExpiresAt} IS NULL OR (${table.emailDeletionPending} = 1 AND ${table.deletionLeaseExpiresAt} > 0)`),
   uniqueIndex('commission_submissions_receipt_unique').on(table.receiptCode),
   uniqueIndex('commission_submissions_design_asset_unique').on(table.designAssetId),
-  uniqueIndex('commission_submissions_pending_phone_unique')
-    .on(table.phoneCountryCode, table.phoneNumber)
+  uniqueIndex('commission_submissions_pending_qq_unique')
+    .on(table.qq)
     .where(sql`${table.status} = 'pending' AND ${table.origin} = 'website'`),
   index('commission_submissions_status_created_idx').on(table.status, table.createdAt),
   check(
