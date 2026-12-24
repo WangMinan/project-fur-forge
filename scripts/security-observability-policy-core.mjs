@@ -62,7 +62,7 @@ export function validateSecurityObservabilityPolicy(policy) {
   if (
     origin?.requiredForProduction !== true
     || origin.allowEsaConvergedNodeIpsOnly !== true
-    || JSON.stringify(origin.ecsPublicPorts) !== '[80,443]'
+    || JSON.stringify(origin.ecsPublicPorts) !== '[443]'
     || origin.appListen !== '127.0.0.1:3000'
     || origin.esaIpListSource !== 'T53-F2-console-current-list'
     || origin.ipListChangeRequiresReview !== true
@@ -140,13 +140,13 @@ export function validateSecurityObservabilityPolicy(policy) {
   for (const key of [
     'nginxConfigTestRequired',
     'reloadRequiresSuccessfulConfigTest',
-    'listen80Required',
+    'listen80AbsentRequired',
     'listen443Required',
     'nginxCertificateConfigRequired',
     'activeAcmeSchedulerRequired',
     'httpsOriginReadyRequired',
     'inactiveCertificateResidueAllowed',
-    'httpOriginReadyRequired',
+    'http01ViaEdgeRequired',
   ]) {
     if (host?.[key] !== true) {
       throw new Error(`Host invariant ${key} must remain enabled.`)
@@ -219,13 +219,13 @@ export function validateObservabilityEvidenceTemplate(template) {
   for (const key of [
     'nginxConfigTest',
     'safeReloadTest',
-    'listen80',
+    'listen80Absent',
     'listen443',
     'appLoopbackOnly',
     'nginxCertificateConfig',
     'activeAcmeScheduler',
     'httpsOriginReady',
-    'httpOriginReady',
+    'http01ViaEdge',
   ]) {
     if (host?.[key] !== false) {
       throw new Error(`Host evidence ${key} must remain unfilled.`)

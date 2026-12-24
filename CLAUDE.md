@@ -59,8 +59,8 @@ app / one-shot ops --OSS SDK Endpoint--> 私有原图 Bucket + 网页衍生 Buck
 ### 部署不变量
 
 - Compose 只有一个常驻 `app`；migrate、preflight、init、backup、restore、recover 复用同一冻结镜像，以一次性容器执行。SQLite 数据与备份保存在持久卷，不随 app 容器重建丢失。
-- app 仅绑定 `127.0.0.1:3000`，宿主机 Nginx 监听 80/443。官网与管理站按 Host 强制校验回源证书，保留 HTTP 兼容。详见[签发和回滚](deploy/host/ORIGIN-TLS.md)。
-- 公开、管理、媒体 Host 精确隔离；未知 Host 和到达 Nuxt 的媒体 Host 返回 `421`。生产目标为源站 80/443 只允许当前 ESA 回源地址；受信代理范围按现场网络核验，不照搬历史 CIDR。
+- app 仅绑定 `127.0.0.1:3000`，宿主机 Nginx 仅监听 443。官网与管理站按 Host 强制校验回源证书，HTTP-01 从 ESA 边缘 80 跳转到 HTTPS。详见[签发和回滚](deploy/host/ORIGIN-TLS.md)。
+- 公开、管理、媒体 Host 精确隔离；未知 Host 和到达 Nuxt 的媒体 Host 返回 `421`。生产目标为源站 443 只允许当前 ESA 回源地址；受信代理范围按现场网络核验，不照搬历史 CIDR。
 - 两只 OSS Bucket 都是 private；公开页面只消费 `public-media.ditedog.com` 上 READY 的网页派生物。ESA 私有回源的 STS 由阿里云托管，应用不保存或刷新 STS，不以开放 Bucket 公读解决访问失败。
 - `OSS_ENDPOINT` 供服务端 SDK，`OSS_UPLOAD_BASE_URL` 供浏览器条件 PUT，`MEDIA_BASE_URL` 供公开 ESA URL，三者不得混用。
 - 管理图片由认证同源接口返回字节，不向浏览器签发私有 OSS GET 地址或302跳转。列表/卡片320、出厂照640、Hero编辑/作品设定图/领养封面/委托详情1280；原图由管理员显式点击后在新窗口内联预览。图片与被动会话检查不延长八小时闲置有效期。

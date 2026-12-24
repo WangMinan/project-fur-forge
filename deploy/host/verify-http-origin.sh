@@ -82,11 +82,6 @@ else
 fi
 
 nginx_config="$(nginx -T 2>&1)"
-if grep -Eq '(^|[[:space:]])listen[[:space:]]+([^;[:space:]]*:)?80([[:space:]]|;)' <<<"$nginx_config"; then
-  pass "nginx-listen-80-configured"
-else
-  fail "nginx-listen-80-configured"
-fi
 if (( require_tls )); then
   if grep -Eq '^[[:space:]]*ssl_certificate[[:space:]]+/etc/letsencrypt/live/ditedog-origin/fullchain\.pem;' <<<"$nginx_config"; then
     pass "nginx-origin-certificate"
@@ -109,8 +104,14 @@ for exact_host in "$public_host" "$admin_host"; do
 done
 
 listens="$(ss -lntH)"
-if grep -Eq '[[:space:]](0\.0\.0\.0|\*|\[::\]):80[[:space:]]' <<<"$listens"; then
-  pass "host-listen-80"
+if grep -Eq '[[:space:]][^[:space:]]*:80[[:space:]]' <<<"$listens"; then
+  if (( require_tls )); then
+    fail "unexpected-host-listen-80"
+  else
+    pass "host-listen-80"
+  fi
+elif (( require_tls )); then
+  pass "host-port-80-closed"
 else
   fail "host-listen-80"
 fi
@@ -128,12 +129,6 @@ else
   fail "app-ready"
 fi
 for exact_host in "$public_host" "$admin_host"; do
-  origin_status="$(curl --noproxy '*' --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 --header "Host: $exact_host" http://127.0.0.1/ || true)"
-  if [[ "$origin_status" =~ ^[23][0-9][0-9]$ ]]; then
-    pass "http-origin-$exact_host"
-  else
-    fail "http-origin-$exact_host"
-  fi
   if (( require_tls )); then
     tls_status="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 \
       --resolve "$exact_host:443:127.0.0.1" "https://$exact_host/" || true)"
@@ -141,6 +136,13 @@ for exact_host in "$public_host" "$admin_host"; do
       pass "https-origin-$exact_host"
     else
       fail "https-origin-$exact_host"
+    fi
+  else
+    origin_status="$(curl --noproxy '*' --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 --header "Host: $exact_host" http://127.0.0.1/ || true)"
+    if [[ "$origin_status" =~ ^[23][0-9][0-9]$ ]]; then
+      pass "http-origin-$exact_host"
+    else
+      fail "http-origin-$exact_host"
     fi
   fi
 done

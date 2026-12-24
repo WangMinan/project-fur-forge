@@ -25,7 +25,7 @@
    - wildcard 临时记录已经收敛为公开/管理精确记录；
    - ESA 边缘证书覆盖正式公开、管理和媒体 Host；
    - 浏览器侧强制 HTTPS；
-   - 公开与管理 Host 用 HTTPS 443 回源并强制校验，保留 HTTP 80。见[签发和回滚](../deploy/host/ORIGIN-TLS.md)。
+   - 公开与管理 Host 用 HTTPS 443 回源并强制校验，源站关闭 HTTP 80。见[签发和回滚](../deploy/host/ORIGIN-TLS.md)。
    - 回源 Host 保留访客请求的精确 Host。
 3. **ESA 媒体回源**
    - `public-media.ditedog.com` 使用同账号私有 OSS 回源；
@@ -44,7 +44,7 @@
    - `/api/**`、管理 Host、登录/会话、写操作和首版 SSR HTML 绕过共享缓存；
    - `/_nuxt/**` 与 `prod/web/**` 使用不可变资源缓存；
    - 404 短缓存，源站错误/404 不提供 stale；
-   - 启用源站保护/WAF；目标为 ECS 安全组的 80/443 只允许 ESA 回源地址；
+   - 启用源站保护/WAF；目标为 ECS 安全组的 443 只允许 ESA 回源地址；
    - ECS 不开放 3000；
    - 配置流量、4xx/5xx、purge、证书、ECS 磁盘、Nginx、容器和 ready 告警。
 6. **Secret**
@@ -273,7 +273,6 @@ sed \
   -e "s/@@PUBLIC_HOST@@/$PUBLIC_HOST/g" \
   -e "s/@@ADMIN_HOST@@/$ADMIN_HOST/g" \
   -e "s/@@MEDIA_HOST@@/$MEDIA_HOST/g" \
-  -e 's/^    # ORIGIN_TLS /    /' \
   deploy/nginx/app.conf.template >"$NGINX_CANDIDATE"
 ! grep -q '@@' "$NGINX_CANDIDATE"
 
@@ -302,10 +301,10 @@ bash deploy/host/verify-http-origin.sh \
 
 ```bash
 test "$(curl -sS -o /dev/null -w '%{http_code}' \
-  -H "Host: $MEDIA_HOST" http://127.0.0.1/)" = "421"
+  --noproxy '*' --resolve "$PUBLIC_HOST:443:127.0.0.1" -H "Host: $MEDIA_HOST" "https://$PUBLIC_HOST/")" = "421"
 
 test "$(curl -sS -o /dev/null -w '%{http_code}' \
-  -H 'Host: unknown.ditedog.invalid' http://127.0.0.1/)" = "421"
+  --noproxy '*' --resolve "$PUBLIC_HOST:443:127.0.0.1" -H 'Host: unknown.ditedog.invalid' "https://$PUBLIC_HOST/")" = "421"
 ```
 
 ### 3.6 创建首次备份并记录状态
@@ -323,7 +322,8 @@ docker compose run --rm --no-deps app \
 docker compose ps
 nginx -t
 systemctl is-active nginx
-ss -lntp | grep -E '(:80|127.0.0.1:3000)'
+ss -lntp | grep '127.0.0.1:3000'
+! ss -lntH | grep -E ':80[[:space:]]'
 ss -lntp | grep ':443'
 ```
 

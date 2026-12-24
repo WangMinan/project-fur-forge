@@ -12,7 +12,7 @@
 | --- | --- |
 | ESA Site | `ditedog.com`，Site ID `<RESOURCE_ID>` |
 | 权威 NS | `nasser.ns.atrustdns.com`、`hindu-kush.ns.atrustdns.com` |
-| ECS origin | HTTPS 443 强制校验，兼容 HTTP 80 |
+| ECS origin | HTTPS 443 强制校验，源站仅监听 443 |
 | app upstream | `127.0.0.1:3000` |
 | 公开媒体 Host | `public-media.ditedog.com` |
 | 媒体 origin | `project-furry-forge-public.oss-cn-hangzhou.aliyuncs.com` |
@@ -43,7 +43,7 @@ app/migrate/ops --杭州内网 Endpoint--> 两只 OSS Bucket
 ## 3. GATE-E 前必须交付
 
 - app-only Compose：唯一常驻服务是 app，端口只映射 `127.0.0.1:3000`；migrate、preflight、init、backup、restore、recover 使用同一镜像的一次性容器。
-- 宿主机 Nginx 模板：监听 80/443，只接受正式公开/管理精确 Host，未知 Host 返回 `421`，向应用传递受控 `X-Forwarded-Proto=https`。
+- 宿主机 Nginx 模板：仅监听 443，只接受正式公开/管理精确 Host，未知 SNI 拒绝握手，未知 Host 返回 `421`，向应用传递受控 `X-Forwarded-Proto=https`。
 - 生产配置：浏览器上传基址、OSS 内外网 Endpoint、ESA Site/API Endpoint 显式分离；OSS 与 ESA API 共用 `.env` 中现有一套阿里云 AK/SK，Secret 不进仓库、镜像、日志或截图。
 - ESA 精确刷新：应用使用阿里云官方 SDK 调用 `PurgeCaches(Type=file)`，保存 `TaskId`，再用 `DescribePurgeTasks` 收敛；不做全站刷新。
 - 同一 SHA 通过 T49、T50，并由 GATE-E 写入唯一镜像摘要和回滚摘要。
@@ -53,7 +53,7 @@ SDK 初始化、请求和异常处理参考[阿里云 TypeScript SDK samples 的
 ## 4. ESA 与 OSS 上线配置
 
 1. 把临时 wildcard 路由收敛为正式公开/管理精确 Host；ESA 与 Nginx 都拒绝未知 Host。
-2. 保持客户端 HTTPS 强制、HTTPS 443 回源并强制校验，保留 80；生产启用源站保护后，ECS 80/443 只允许 ESA 回源地址。
+2. 保持客户端 HTTPS 强制、HTTPS 443 回源并强制校验，关闭源站 80；生产启用源站保护后，ECS 443 只允许 ESA 回源地址。
 3. `public-media` 保持同账号私有 OSS 回源，origin 精确指向网页衍生 Bucket。该授权由 ESA 使用 STS 完成，业务应用不参与；不要配置自定义边缘鉴权、签名查询参数、媒体鉴权 Key/TTL 或业务侧 STS。
 4. 两只 Bucket 保持 private + BPA，核对历史 Object ACL、Bucket Policy、CORS 和生命周期规则。按[媒体策略](../requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)核对原图桶精确来源和请求头、衍生桶无直连 CORS。不要沿用首次排障时的通配配置。
 5. 按 `deploy/esa/cache-policy.json` 的优先级配置缓存：管理 Host 与 `/api/**`/会话/写操作绕过，公开 SSR HTML 初始绕过，`/_nuxt/**` 缓存 365 天，`public-media` 的 `prod/web/**` 节点缓存 30 天、浏览器缓存 7 天并忽略全部无业务意义 query；404 缓存 60 秒，禁止源站错误或 404 时提供 stale。其他媒体路径拒绝。
@@ -73,7 +73,7 @@ SDK 初始化、请求和异常处理参考[阿里云 TypeScript SDK samples 的
 pnpm run verify:observability
 ```
 
-该基线固定以下边界：Free 只用于开发/验证，正式环境必须在 T53-F1/F2 当日确认生产套餐和配额；ESA 边缘强制 HTTPS、边缘证书由 ESA 托管，ECS 回源使用 HTTPS/443 并保留 HTTP/80 回滚；正式环境启用源站保护，ECS 80/443 只允许控制台当前列出的 ESA 融合节点 IP，app 仍只监听 `127.0.0.1:3000`。ESA 节点 IP 清单变化必须重新复核安全组，不能把旧清单永久当常量。
+该基线固定以下边界：Free 只用于开发/验证，正式环境必须在 T53-F1/F2 当日确认生产套餐和配额；ESA 边缘强制 HTTPS、边缘证书由 ESA 托管，ECS 回源使用 HTTPS/443 ，回滚前先恢复源站 80；正式环境启用源站保护，ECS 443 只允许控制台当前列出的 ESA 融合节点 IP，app 仍只监听 `127.0.0.1:3000`。ESA 节点 IP 清单变化必须重新复核安全组，不能把旧清单永久当常量。
 
 WAF 开启托管防护并从 observe-first 开始；管理员认证、公开统计写入和公开读取分别配置速率规则。基线只固化 Host/path/度量维度和“观察后再 block/challenge”的动作顺序，所有 QPS、错误率、延迟、流量、磁盘、证书提前量、purge 用时和费用数字保持 `null`。不得凭本机结果或经验值直接写生产阈值；T53 先测量正常流量，再把结果、误报检查和最终阈值写入脱敏证据。
 
@@ -122,7 +122,7 @@ sudo bash deploy/host/verify-http-origin.sh \
   | tee .data/evidence/host-http-origin-after-reload.txt
 ```
 
-核验 Nginx、80/443、双域名证书、续期定时器、回环 3000 和 ready。首次签发或回滚使用 `--http-only`。
+核验 Nginx、443、双域名证书、续期定时器、回环 3000 和 ready。首次签发或回滚使用 `--http-only`。
 
 官方依据：[ESA 源站保护](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/origin-protection)、[ESA 安全规则](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/security-rules)、[ESA 频率控制](https://help.aliyun.com/en/edge-security-acceleration/esa/user-guide/frequency-control-rules)、[ESA 缓存命中率优化](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/improve-cache-hit-ratio-on-esa)。
 
@@ -163,7 +163,7 @@ docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMA
   | grep -Fx "$IMAGE_REF"
 ```
 
-`.env` 中 `ESA_API_ENDPOINT` 使用阿里云 ESA API HTTPS origin；`OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` 同时供 OSS 与 ESA API 使用，不配置 `ESA_ACCESS_KEY_*`。`TRUSTED_PROXY_CIDRS` 必须包含固定 Compose gateway `172.30.250.1/32` 和 T53-F2 当日控制台/安全组证据里的全部 ESA 代理 CIDR。模板里的 `replace-me` 故意不合法；未替换时生产 runtime 必须拒绝启动。阿里云安全组负责公网 80 只允许 ESA 回源，UFW inactive 不改变该责任。
+`.env` 中 `ESA_API_ENDPOINT` 使用阿里云 ESA API HTTPS origin；`OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` 同时供 OSS 与 ESA API 使用，不配置 `ESA_ACCESS_KEY_*`。`TRUSTED_PROXY_CIDRS` 必须包含固定 Compose gateway `172.30.250.1/32` 和 T53-F2 当日控制台/安全组证据里的全部 ESA 代理 CIDR。模板里的 `replace-me` 故意不合法；未替换时生产 runtime 必须拒绝启动。阿里云安全组负责公网 443 只允许 ESA 回源，UFW inactive 不改变该责任。
 
 ### 6.3 空卷初始化与唯一常驻 app
 
@@ -242,7 +242,6 @@ sed \
   -e "s/@@PUBLIC_HOST@@/$PUBLIC_HOST/g" \
   -e "s/@@ADMIN_HOST@@/$ADMIN_HOST/g" \
   -e "s/@@MEDIA_HOST@@/$MEDIA_HOST/g" \
-  -e 's/^    # ORIGIN_TLS /    /' \
   deploy/nginx/app.conf.template >/tmp/ditedog.conf.candidate
 grep -q '@@' /tmp/ditedog.conf.candidate && exit 1
 install -m 0644 /tmp/ditedog.conf.candidate /etc/nginx/conf.d/ditedog.conf
@@ -261,9 +260,9 @@ systemctl reload nginx
 bash deploy/host/verify-http-origin.sh \
   --public-host "$PUBLIC_HOST" --admin-host "$ADMIN_HOST" --reload
 test "$(curl -sS -o /dev/null -w '%{http_code}' \
-  -H "Host: $MEDIA_HOST" http://127.0.0.1/)" = "421"
+  --noproxy '*' --resolve "$PUBLIC_HOST:443:127.0.0.1" -H "Host: $MEDIA_HOST" "https://$PUBLIC_HOST/")" = "421"
 test "$(curl -sS -o /dev/null -w '%{http_code}' \
-  -H 'Host: unknown.ditedog.invalid' http://127.0.0.1/)" = "421"
+  --noproxy '*' --resolve "$PUBLIC_HOST:443:127.0.0.1" -H 'Host: unknown.ditedog.invalid' "https://$PUBLIC_HOST/")" = "421"
 ```
 
 包版本本次不需要升级。如果未来检查发现漂移，先记录 `dpkg-query -W nginx` 和 `apt-cache policy nginx`，取得用户授权后才用当前已配置的官方 Noble 源执行精确版本安装；失败时用同一源的已记录旧版本 `apt-get install --allow-downgrades nginx=OLD_VERSION` 回退。配置回退使用上面 `NGINX_BACKUP` 两个精确文件，`nginx -t` 通过后 reload；不下载通用安装脚本。
@@ -315,7 +314,7 @@ curl --fail --silent --show-error --header "Host: $PUBLIC_HOST" \
 
 通过后才把 `.env` 的 `APP_IMAGE_REF` 持久改为回滚摘要。若旧镜像不能读取前向迁移后的数据库，停止 app，按上面的新路径恢复对应备份，并同时切换 `DATABASE_FILE`；不得在线覆盖 `studio.db`。首次正式部署前目标机没有旧业务镜像，失败回退是停止 app、保留卷/证据并恢复 Nginx 备份，不能虚构“旧生产镜像已回滚”。
 
-部署后确认：Nginx `nginx -t`、systemd active、80/443 正常、公网 3000 关闭；app ready；公开/管理 Host 隔离；媒体/未知 Host 421；图片可解码；浏览器上传走公网 OSS，服务端走杭州内网 OSS。宿主机 `mihomo` 的既有 1053/7890/7891/9090 等监听不属于本应用，本任务不修改；安全组仍必须只把应用源站 80/443 暴露给 ESA。
+部署后确认：Nginx `nginx -t`、systemd active、443 正常、公网 3000 关闭；app ready；公开/管理 Host 隔离；媒体/未知 Host 421；图片可解码；浏览器上传走公网 OSS，服务端走杭州内网 OSS。宿主机 `mihomo` 的既有 1053/7890/7891/9090 等监听不属于本应用，本任务不修改；安全组仍必须只把应用源站 443 暴露给 ESA。
 
 ## 7. 下架、验证与回滚
 

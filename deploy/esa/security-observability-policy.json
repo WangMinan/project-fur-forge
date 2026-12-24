@@ -19,7 +19,7 @@
   "originProtection": {
     "requiredForProduction": true,
     "allowEsaConvergedNodeIpsOnly": true,
-    "ecsPublicPorts": [80, 443],
+    "ecsPublicPorts": [443],
     "appListen": "127.0.0.1:3000",
     "esaIpListSource": "T53-F2-console-current-list",
     "ipListChangeRequiresReview": true
@@ -136,7 +136,7 @@
     {
       "id": "nginx-origin",
       "source": "ecs",
-      "metric": "nginx-active-config-reload-http80-https443-certificate-renewal",
+      "metric": "nginx-active-config-reload-https443-certificate-renewal",
       "threshold": null,
       "thresholdSource": "T53-live-verification"
     },
@@ -151,12 +151,12 @@
   "hostInvariants": {
     "nginxConfigTestRequired": true,
     "reloadRequiresSuccessfulConfigTest": true,
-    "listen80Required": true,
+    "listen80AbsentRequired": true,
     "listen443Required": true,
     "nginxCertificateConfigRequired": true,
     "activeAcmeSchedulerRequired": true,
     "httpsOriginReadyRequired": true,
     "inactiveCertificateResidueAllowed": true,
-    "httpOriginReadyRequired": true
+    "http01ViaEdgeRequired": true
   }
 }

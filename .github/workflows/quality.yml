@@ -296,7 +296,7 @@ jobs:
             "$(docker image inspect --format '{{.Id}}' project-fur-forge:rollback-baseline)"
           test "${old_image}" != "${candidate_image}"
 
-      - name: Validate Nginx 1.30.4 HTTP and HTTPS origin config and reload
+      - name: Validate Nginx 1.30.4 HTTPS origin and dual-port rollback
         run: |
           set -euo pipefail
           nginx_test="${RUNNER_TEMP}/fur-forge-nginx"
@@ -328,15 +328,17 @@ jobs:
             --volume "${nginx_test}/conf.d:/etc/nginx/conf.d:ro" \
             nginx:1.30.4
           docker exec fur-forge-nginx-test nginx -t
-          sed -i 's/^    # ORIGIN_TLS /    /' "$nginx_test/conf.d/ditedog.conf"
-          docker exec fur-forge-nginx-test nginx -t
-          docker exec fur-forge-nginx-test nginx -s reload
           for host in public.test.invalid admin.test.invalid; do
             curl --retry 5 --retry-connrefused --fail --silent --show-error \
               --cacert "$cert_dir/fullchain.pem" --resolve "$host:443:127.0.0.1" \
               --output /dev/null "https://$host/"
           done
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+          docker exec fur-forge-nginx-test nginx -T > "$nginx_test/active.conf"
+          if grep -E '^\s*listen (\[::\]:)?80\b' "$nginx_test/active.conf"; then exit 1; fi
+          sed -i 's/^    # ORIGIN_HTTP /    /' "$nginx_test/conf.d/ditedog.conf"
+          docker exec fur-forge-nginx-test nginx -t
+          docker exec fur-forge-nginx-test nginx -s reload
+          test "$(curl --retry 5 --retry-connrefused --silent --output /dev/null --write-out '%{http_code}' \
             --header 'Host: unknown.test.invalid' http://127.0.0.1/)" = "421"
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --header 'Host: media.test.invalid' http://127.0.0.1/)" = "421"

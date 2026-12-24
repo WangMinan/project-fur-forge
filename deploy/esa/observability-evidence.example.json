@@ -45,13 +45,13 @@
     "artifact": null,
     "nginxConfigTest": false,
     "safeReloadTest": false,
-    "listen80": false,
+    "listen80Absent": false,
     "listen443": false,
     "appLoopbackOnly": false,
     "nginxCertificateConfig": false,
     "activeAcmeScheduler": false,
     "httpsOriginReady": false,
-    "httpOriginReady": false
+    "http01ViaEdge": false
   },
   "notes": []
 }
