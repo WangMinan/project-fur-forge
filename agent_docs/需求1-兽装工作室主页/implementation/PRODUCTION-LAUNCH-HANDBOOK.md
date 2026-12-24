@@ -191,7 +191,7 @@ ss -lntp | grep '127.0.0.1:3000'
 
 包含 `0051_r4_retire_watermark.sql` 的升级不得直接在常驻 app 写入期间执行；按
 [`docs/DEPLOYMENT.md` 5.1](../../../docs/DEPLOYMENT.md#51-0051-水印能力退役升级)
-使用同一冻结镜像完成停写、显式备份、migrate、旧公开媒体 dry-run/强确认退役、
+首次迁移前按[委托密钥配置](../../../docs/DEPLOYMENT.md#commission-keys)核验两把密钥及版本。使用同一冻结镜像完成停写、显式备份、migrate、旧公开媒体 dry-run/强确认退役、
 第二次 migrate 校验和 ready 验证。回滚必须成对恢复旧镜像、升级前数据库和对象
 存储版本，不能只换镜像。
 
@@ -268,6 +268,8 @@ test "$(curl -sS -o /dev/null -w '%{http_code}' \
 包版本本次不需要升级。如果未来检查发现漂移，先记录 `dpkg-query -W nginx` 和 `apt-cache policy nginx`，取得用户授权后才用当前已配置的官方 Noble 源执行精确版本安装；失败时用同一源的已记录旧版本 `apt-get install --allow-downgrades nginx=OLD_VERSION` 回退。配置回退使用上面 `NGINX_BACKUP` 两个精确文件，`nginx -t` 通过后 reload；不下载通用安装脚本。
 
 ### 6.5 备份、恢复、升级与回滚
+
+0066 起，首次建库需先[配置委托加密密钥](../../../docs/DEPLOYMENT.md#commission-keys)。已有库首次升级必须采用[停写、备份、迁移与恢复核验专项流程](../../../docs/DEPLOYMENT.md#commission-pii-upgrade)。跨越此版本时旧镜像与新数据库不兼容，禁止只切换镜像。
 
 普通镜像更新先执行[部署清单4.2节](../../../docs/DEPLOYMENT.md#42-普通镜像更新)的 ESA/Nginx 兜底核对。应用镜像回滚不自动回滚宿主机 Nginx 或 ESA 函数；两端如需回滚，使用对应发布记录中的配置备份和函数版本。
 

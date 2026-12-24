@@ -125,6 +125,7 @@ chmod 600 .env
 - `ESA_SITE_ID` 与
   `ESA_API_ENDPOINT=https://esa.cn-hangzhou.aliyuncs.com`；
 - `SESSION_SECRET`、备案字段；
+- `PII_ENCRYPTION_KEY`、`PII_INDEX_KEY` 和 `PII_KEY_VERSION`，按[委托密钥配置](#commission-keys)设置；
 - `TRUSTED_PROXY_CIDRS`：至少包含
   `172.30.250.1/32` 和控制台当日确认的全部 ESA 代理 CIDR。
 
@@ -173,7 +174,25 @@ docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' \
 
 摘要不一致就停止；不要改用 tag，也不要在服务器 `docker build`。
 
+<a id="commission-keys"></a>
+
+#### 委托密钥配置
+
+新版把手机号、QQ、身高、体重、其他联系方式和内部备注逐字段用 AES-256-GCM 加密，QQ 和手机号用 HMAC-SHA256 做精确查重。称呼、物种、渠道、状态、回执等仍可读取。相同索引能看出相同联系方式。通知邮件、导出的工单及迁移前备份仍含明文。主机和密钥同时失守时，此措施无法阻止解密。
+
+| 服务器 `.env` 变量 | 首次设置 |
+| --- | --- |
+| `PII_ENCRYPTION_KEY` | 用密码管理器的安全随机生成器生成 32 字节，保存为标准 Base64（44 字符，含末尾的 `=`） |
+| `PII_INDEX_KEY` | 独立生成另一份 32 字节随机值，同样编码，供查重和补录幂等校验使用 |
+| `PII_KEY_VERSION` | 初始填 `1`，每份密文都带版本。当前只支持一组有效密钥 |
+
+- 仅在首次配置时生成。已有加密库或恢复备份必须找回对应两把密钥和版本。不要复用会话密钥、覆盖旧值、单独改版本或直接轮换。将来轮换需要专项重加密和重建索引。丢失加密密钥将无法恢复受保护的字段。
+- 通过受控编辑器只补齐缺失项。生产 `.env` 归部署账号所有，权限 `600`，由 Compose 注入 app 和一次性运维容器。开发用独立密钥，CLI 从项目根目录加载 `.env`。不要写入 JSON 配置、Nuxt 公共配置、镜像、命令参数或 Git。
+- 将两把密钥和版本按环境、时间独立保存在受控密码库，确认可恢复后再迁移。与数据库备份分开授权，限制可查看容器环境的账号。只运行 `docker compose config --quiet`，不要输出展开后的配置或完整容器环境。
+
 ### 3.4 迁移、生产预检、初始化管理员并启动
+
+首次建库使用下列命令。已有数据库跨越 0066 时先执行[专项升级](#commission-pii-upgrade)。
 
 ```bash
 cd "$DEPLOY_DIR"
@@ -368,6 +387,8 @@ docker compose run --rm --no-deps app \
 
 ### 4.2 普通镜像更新
 
+**升级前先核对当前迁移版本。** 首次跨越 0066 时按下文完成工作树和镜像摘要核验，配置[密钥](#commission-keys)，然后在普通备份步骤前转入[专项升级](#commission-pii-upgrade)。已完成 0066 后的常规更新沿用同一组密钥。
+
 先通过 `release-image` 得到新冻结 SHA 和新镜像摘要。重建/停止 app 前，按[ESA 维护说明](../deploy/esa/MAINTENANCE.md)核对正式函数版本、路由启用且 `Fallback=off`，以及 Nginx 的 `proxy_intercept_errors off`、应用同名标记剥离和代理故障专用 503 标记。仅更新镜像或拉取 Git 不会更新这两端配置；无需变更时保留已验证的现网配置。
 
 维护页只覆盖公开/管理 Host 的 HTML GET/HEAD 页面导航；API、写请求和非 HTML 资源不被替换，已打开页面也不会自动跳转维护页。维护页不能代替停写、备份或迁移检查。恢复后核验正常页面无维护标记；若要验证停机兜底，使用隔离路径，生产停机演练需明确授权。然后在服务器执行：
@@ -396,6 +417,7 @@ docker pull "$NEW_IMAGE_REF"
 docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' \
   "$NEW_IMAGE_REF" | grep -Fx "$NEW_IMAGE_REF"
 
+# 仅用于已完成 0066 的普通升级。首次跨越 0066 时改用专项停写步骤。
 UPGRADE_BACKUP="/app/backups/pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ).db"
 docker compose run --rm --no-deps app \
   node ops/ops.mjs backup --output "$UPGRADE_BACKUP"
@@ -434,7 +456,43 @@ docker compose run --rm --no-deps app \
 
 验收完成前不要删除旧镜像和升级前备份。
 
+<a id="commission-pii-upgrade"></a>
+
+### 4.3 委托资料一次性加密升级（0066）
+
+适用于已有委托表的更新。遵守更早版本的专项前置条件。核实旧镜像摘要、匹配的旧版运维入口、数据库路径、持久卷及回滚备份。为自动备份、重建表、WAL 和 VACUUM 预留空间。升级前核对 [0065 的 QQ 冲突组数](../agent_docs/需求20-官网委托手机号选填/STATE.md)，只在尚未加密且已有 origin 列时使用其中的 SQL。存在冲突先暂停并人工核对。
+
+1. 核实目标冻结镜像、密钥托管及维护窗口。暂停外部写入、定时作业和所有数据库客户端，等待在途通知结束。下列命令逐条执行，任何一步失败都保持停写并排查。
+2. 保存停写备份，执行一次性升级。迁移命令还会在数据卷的 `backups/` 生成迁移前副本。用旧版匹配的恢复入口核验停写备份可恢复至新路径，确认后再执行 migrate。
+
+```bash
+docker compose stop app
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+BEFORE="/app/backups/pre-pii-$STAMP.db"
+docker compose run --rm --no-deps app node ops/ops.mjs backup --output "$BEFORE"
+# 确认旧版恢复核验成功后继续
+docker compose run --rm --no-deps app node ops/ops.mjs migrate
+docker compose run --rm --no-deps app node ops/ops.mjs preflight
+```
+
+3. 0066 由内置迁移程序注册临时加密函数，在事务内复制全部委托，逐字段解密比对并检查行数、索引和外键。失败回滚，禁止手工执行 SQL 文件。事务提交后执行 VACUUM、截断 WAL 和完整性检查。清理中断时阻止就绪，释放占用、补足磁盘后用相同密钥重跑 migrate，已迁移的数据不会二次加密。密钥不匹配时先找回正确配置，不能新生成替代。
+4. 再次运行 migrate 应显示 `applied: 0`。创建加密后的备份并在新路径验证恢复，恢复命令会核对密钥、逐条认证密文和索引。成功后启动，按 4.2 验证各 Host 和 ready，确认 `checks.commissionKeysReady` 为 true，再恢复流量、作业和写入。不得把私人信息写入操作记录。
+
+```bash
+docker compose run --rm --no-deps app node ops/ops.mjs migrate
+AFTER="/app/backups/post-pii-$STAMP.db"
+docker compose run --rm --no-deps app node ops/ops.mjs backup --output "$AFTER"
+docker compose run --rm --no-deps app node ops/ops.mjs restore-verify \
+  --backup "$AFTER" --output "/app/data/verify-pii-$STAMP.db"
+docker compose up --detach --no-build --no-deps --force-recreate app
+```
+
+5. **回滚边界**。旧版程序不能读取 0066 后的数据库。升级后尚未开放写入时，可保持停写，使用匹配迁移前备份的旧冻结镜像和对应运维脚本恢复至新路径，再同时切换数据库与镜像。若已恢复写入，先保全新库并核对新增记录，不能直接切回旧副本。不得覆盖原库。
+6. 旧的显式备份、自动备份、试恢复文件、外部快照及历史邮件不会被追溯加密。登记并限制访问，对旧备份另行加密托管。任何生产删除或恢复覆盖都须单独授权。新备份只保护上述六类字段，仍需控制读取权限。
+
 ## 5. 单独执行 db:migrate
+
+首次跨越 0066 须执行[专项升级](#commission-pii-upgrade)，不可带写迁移。
 
 任何时候需要单独迁移，都必须在仓库根目录、使用当前 `.env` 指向的冻结镜像：
 
@@ -509,6 +567,8 @@ docker compose up --detach --no-build --no-deps app
 不要用 `init-admin` 修改已有账号；它是幂等初始化命令，不会覆盖现有密码。
 
 ## 6. 回滚镜像与数据库
+
+跨越 0066 时遵循[专项回滚边界](#commission-pii-upgrade)。恢复操作须使用与备份迁移历史一致的冻结镜像及相应版本密钥。
 
 先把当前镜像摘要、回滚镜像摘要和升级前备份路径记下来。
 

@@ -49,7 +49,7 @@
 pnpm install --frozen-lockfile
 ```
 
-将 [.env.example](.env.example) 复制为 `.env`，填写开发环境的站点地址、数据库路径、会话密钥及媒体配置，再运行：
+将 [.env.example](.env.example) 复制为 `.env`，填写开发环境的站点地址、数据库路径、会话密钥及媒体配置，并按[委托密钥配置](docs/DEPLOYMENT.md#commission-keys)填写两把独立的开发密钥和版本。已有数据库先停写备份，再运行：
 
 ```sh
 pnpm db:migrate
