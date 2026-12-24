@@ -12,7 +12,7 @@
 | --- | --- |
 | ESA Site | `ditedog.com`，Site ID `<RESOURCE_ID>` |
 | 权威 NS | `nasser.ns.atrustdns.com`、`hindu-kush.ns.atrustdns.com` |
-| ECS origin | `${ORIGIN_HOST}:80`，HTTP |
+| ECS origin | HTTPS 443 强制校验，兼容 HTTP 80 |
 | app upstream | `127.0.0.1:3000` |
 | 公开媒体 Host | `public-media.ditedog.com` |
 | 媒体 origin | `project-furry-forge-public.oss-cn-hangzhou.aliyuncs.com` |
@@ -31,7 +31,7 @@
 
 ```text
 浏览器 --HTTPS--> ESA
-                    |-- 页面/API --HTTP:80--> 宿主机 Nginx --> 127.0.0.1:3000 --> app
+                    |-- 页面/API --HTTPS:443--> 宿主机 Nginx --> 127.0.0.1:3000 --> app
                     `-- public-media --> ESA 托管 STS 私有回源 --> 网页衍生 Bucket
 
 管理员浏览器 --签名 PUT--> 私有 Bucket 公网 OSS 域名
@@ -43,7 +43,7 @@ app/migrate/ops --杭州内网 Endpoint--> 两只 OSS Bucket
 ## 3. GATE-E 前必须交付
 
 - app-only Compose：唯一常驻服务是 app，端口只映射 `127.0.0.1:3000`；migrate、preflight、init、backup、restore、recover 使用同一镜像的一次性容器。
-- 宿主机 Nginx 模板：只监听 80，只接受正式公开/管理精确 Host，未知 Host 返回 `421`，向应用传递受控 `X-Forwarded-Proto=https`。
+- 宿主机 Nginx 模板：监听 80/443，只接受正式公开/管理精确 Host，未知 Host 返回 `421`，向应用传递受控 `X-Forwarded-Proto=https`。
 - 生产配置：浏览器上传基址、OSS 内外网 Endpoint、ESA Site/API Endpoint 显式分离；OSS 与 ESA API 共用 `.env` 中现有一套阿里云 AK/SK，Secret 不进仓库、镜像、日志或截图。
 - ESA 精确刷新：应用使用阿里云官方 SDK 调用 `PurgeCaches(Type=file)`，保存 `TaskId`，再用 `DescribePurgeTasks` 收敛；不做全站刷新。
 - 同一 SHA 通过 T49、T50，并由 GATE-E 写入唯一镜像摘要和回滚摘要。
@@ -53,7 +53,7 @@ SDK 初始化、请求和异常处理参考[阿里云 TypeScript SDK samples 的
 ## 4. ESA 与 OSS 上线配置
 
 1. 把临时 wildcard 路由收敛为正式公开/管理精确 Host；ESA 与 Nginx 都拒绝未知 Host。
-2. 保持客户端 HTTPS 强制、ECS 回源 HTTP/80；生产启用源站保护后，ECS 80 只允许 ESA 回源地址。
+2. 保持客户端 HTTPS 强制、HTTPS 443 回源并强制校验，保留 80；生产启用源站保护后，ECS 80/443 只允许 ESA 回源地址。
 3. `public-media` 保持同账号私有 OSS 回源，origin 精确指向网页衍生 Bucket。该授权由 ESA 使用 STS 完成，业务应用不参与；不要配置自定义边缘鉴权、签名查询参数、媒体鉴权 Key/TTL 或业务侧 STS。
 4. 两只 Bucket 保持 private + BPA，核对历史 Object ACL、Bucket Policy、CORS 和生命周期规则。按[媒体策略](../requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)核对原图桶精确来源和请求头、衍生桶无直连 CORS。不要沿用首次排障时的通配配置。
 5. 按 `deploy/esa/cache-policy.json` 的优先级配置缓存：管理 Host 与 `/api/**`/会话/写操作绕过，公开 SSR HTML 初始绕过，`/_nuxt/**` 缓存 365 天，`public-media` 的 `prod/web/**` 节点缓存 30 天、浏览器缓存 7 天并忽略全部无业务意义 query；404 缓存 60 秒，禁止源站错误或 404 时提供 stale。其他媒体路径拒绝。
@@ -73,7 +73,7 @@ SDK 初始化、请求和异常处理参考[阿里云 TypeScript SDK samples 的
 pnpm run verify:observability
 ```
 
-该基线固定以下边界：Free 只用于开发/验证，正式环境必须在 T53-F1/F2 当日确认生产套餐和配额；ESA 边缘强制 HTTPS、证书只由 ESA 托管，ECS 回源只用 HTTP/80；正式环境启用源站保护，ECS 80 只允许控制台当前列出的 ESA 融合节点 IP，app 仍只监听 `127.0.0.1:3000`。ESA 节点 IP 清单变化必须重新复核安全组，不能把旧清单永久当常量。
+该基线固定以下边界：Free 只用于开发/验证，正式环境必须在 T53-F1/F2 当日确认生产套餐和配额；ESA 边缘强制 HTTPS、边缘证书由 ESA 托管，ECS 回源使用 HTTPS/443 并保留 HTTP/80 回滚；正式环境启用源站保护，ECS 80/443 只允许控制台当前列出的 ESA 融合节点 IP，app 仍只监听 `127.0.0.1:3000`。ESA 节点 IP 清单变化必须重新复核安全组，不能把旧清单永久当常量。
 
 WAF 开启托管防护并从 observe-first 开始；管理员认证、公开统计写入和公开读取分别配置速率规则。基线只固化 Host/path/度量维度和“观察后再 block/challenge”的动作顺序，所有 QPS、错误率、延迟、流量、磁盘、证书提前量、purge 用时和费用数字保持 `null`。不得凭本机结果或经验值直接写生产阈值；T53 先测量正常流量，再把结果、误报检查和最终阈值写入脱敏证据。
 
@@ -102,7 +102,7 @@ pnpm run measure:production -- \
   --output .data/evidence/production-load-probe.json
 ```
 
-告警清单必须逐项留证：ESA 套餐/配额、流量、源站 5xx、边缘 4xx/5xx、缓存命中、purge 失败/用时、实际公开 Host 的 ESA 托管证书；ECS 磁盘、Nginx active/config test/reload/HTTP origin、app 容器与 ready。证书告警不检查 ECS/宿主机证书，因为宿主机不应保存或终止 TLS。
+告警清单必须逐项留证：ESA 套餐/配额、流量、源站 5xx、边缘 4xx/5xx、缓存命中、purge 失败/用时、实际公开 Host 的 ESA 托管证书；ECS 磁盘、Nginx active/config test/reload/HTTP origin、app 容器与 ready。边缘和源站证书分别检查。
 
 预算只配置通知；不得把通知、套餐配额或用量封顶描述成无延迟的强制停费开关。月预算、通知档位、套餐配额/用量封顶是否可用及其统计延迟，都在 T53-F1/F2 按当日产品能力记录。脱敏证据从 `deploy/esa/observability-evidence.example.json` 复制到仓库外或被忽略的 `.data/evidence/` 后填写；不覆盖旧文件，不提交 Secret、控制台 Cookie、AccessKey、完整请求头或带 query 的 URL。
 
@@ -122,7 +122,7 @@ sudo bash deploy/host/verify-http-origin.sh \
   | tee .data/evidence/host-http-origin-after-reload.txt
 ```
 
-必须同时通过：`nginx -t`、监听 80、无监听 443、app 仅 loopback 3000、Nginx 不引用证书、无正在运行的 acme.sh/Certbot/Let’s Encrypt service/timer/process、ready 200、公开/管理精确 Host 的 HTTP origin 可用。停用 unit 和未被 Nginx 引用的历史账户/证书文件不检查、不阻断，也不会被脚本删除。任一 FAIL 立即停止；reload 前已有 FAIL 时脚本不会 reload。管道执行时应在支持 `pipefail` 的 shell 中运行并保留脚本退出码。
+核验 Nginx、80/443、双域名证书、续期定时器、回环 3000 和 ready。首次签发或回滚使用 `--http-only`。
 
 官方依据：[ESA 源站保护](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/origin-protection)、[ESA 安全规则](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/security-rules)、[ESA 频率控制](https://help.aliyun.com/en/edge-security-acceleration/esa/user-guide/frequency-control-rules)、[ESA 缓存命中率优化](https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/improve-cache-hit-ratio-on-esa)。
 
@@ -210,7 +210,7 @@ docker compose up --detach --no-build --no-deps app
 目标机已经安装正确包，不重复安装。先核对：
 
 ```bash
-nginx -v 2>&1 | grep -Fx 'nginx version: nginx/1.30.5'
+nginx -v
 apt-cache policy nginx | sed -n '1,20p'
 systemctl is-enabled nginx
 systemctl is-active nginx
@@ -218,7 +218,7 @@ systemctl is-active nginx
 
 `1.30.5` 是 2026-10-09 实查版本，第1节的 `1.30.4` 表格保留为首次上线前的历史快照，不作为降级依据。后续若版本不同，先记录并评估。
 
-首次配置时先确认精确 Host；已部署环境先比较当前配置与目标模板，保留[ESA/Nginx 维护契约](../../../deploy/esa/MAINTENANCE.md)。宿主机配置可独立于应用镜像发布，禁止用旧模板覆盖已验证的故障标记与业务错误透传。下面只备份/写入目标机实际存在的两个文件；不触碰 `/etc/nginx/nginx.conf`、包仓库、证书或其他服务：
+首次配置先按[回源手册](../../../deploy/host/ORIGIN-TLS.md)签发。以下命令要求证书及续期服务已就绪。已部署环境先比较当前配置与目标模板，保留[ESA/Nginx 维护契约](../../../deploy/esa/MAINTENANCE.md)。宿主机配置可独立于应用镜像发布，禁止用旧模板覆盖已验证的故障标记与业务错误透传。下面只备份/写入目标机实际存在的两个文件；不触碰 `/etc/nginx/nginx.conf`、包仓库、证书或其他服务：
 
 ```bash
 PUBLIC_HOST='T53-F1-CONFIRMED-PUBLIC-HOST'
@@ -242,6 +242,7 @@ sed \
   -e "s/@@PUBLIC_HOST@@/$PUBLIC_HOST/g" \
   -e "s/@@ADMIN_HOST@@/$ADMIN_HOST/g" \
   -e "s/@@MEDIA_HOST@@/$MEDIA_HOST/g" \
+  -e 's/^    # ORIGIN_TLS /    /' \
   deploy/nginx/app.conf.template >/tmp/ditedog.conf.candidate
 grep -q '@@' /tmp/ditedog.conf.candidate && exit 1
 install -m 0644 /tmp/ditedog.conf.candidate /etc/nginx/conf.d/ditedog.conf
@@ -314,7 +315,7 @@ curl --fail --silent --show-error --header "Host: $PUBLIC_HOST" \
 
 通过后才把 `.env` 的 `APP_IMAGE_REF` 持久改为回滚摘要。若旧镜像不能读取前向迁移后的数据库，停止 app，按上面的新路径恢复对应备份，并同时切换 `DATABASE_FILE`；不得在线覆盖 `studio.db`。首次正式部署前目标机没有旧业务镜像，失败回退是停止 app、保留卷/证据并恢复 Nginx 备份，不能虚构“旧生产镜像已回滚”。
 
-部署后确认：Nginx `nginx -t`、systemd active、80 正常、443 和公网 3000 关闭；app ready；公开/管理 Host 隔离；媒体/未知 Host 421；图片可解码；浏览器上传走公网 OSS，服务端走杭州内网 OSS。宿主机 `mihomo` 的既有 1053/7890/7891/9090 等监听不属于本应用，本任务不修改；安全组仍必须只把应用源站 80 暴露给 ESA。
+部署后确认：Nginx `nginx -t`、systemd active、80/443 正常、公网 3000 关闭；app ready；公开/管理 Host 隔离；媒体/未知 Host 421；图片可解码；浏览器上传走公网 OSS，服务端走杭州内网 OSS。宿主机 `mihomo` 的既有 1053/7890/7891/9090 等监听不属于本应用，本任务不修改；安全组仍必须只把应用源站 80/443 暴露给 ESA。
 
 ## 7. 下架、验证与回滚
 

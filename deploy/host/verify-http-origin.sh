@@ -4,10 +4,11 @@ set -uo pipefail
 public_host=""
 admin_host=""
 reload_requested=0
+require_tls=1
 failures=0
 
 usage() {
-  echo "usage: $0 --public-host HOST --admin-host HOST [--reload]" >&2
+  echo "usage: $0 --public-host HOST --admin-host HOST [--reload] [--http-only]" >&2
 }
 
 while [[ $# -gt 0 ]]; do
@@ -19,6 +20,10 @@ while [[ $# -gt 0 ]]; do
     --admin-host)
       admin_host="${2:-}"
       shift 2
+      ;;
+    --http-only)
+      require_tls=0
+      shift
       ;;
     --reload)
       reload_requested=1
@@ -63,7 +68,7 @@ printf 'INFO\tcaptured-at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 printf 'INFO\tpublic-host=%s\n' "$public_host"
 printf 'INFO\tadmin-host=%s\n' "$admin_host"
 
-for required_command in nginx systemctl ss curl pgrep; do
+for required_command in nginx systemctl ss curl; do
   check_command "$required_command"
 done
 if [[ $failures -gt 0 ]]; then
@@ -82,15 +87,18 @@ if grep -Eq '(^|[[:space:]])listen[[:space:]]+([^;[:space:]]*:)?80([[:space:]]|;
 else
   fail "nginx-listen-80-configured"
 fi
-if grep -Eq '(^|[[:space:]])listen[[:space:]]+([^;[:space:]]*:)?443([[:space:]]|;)' <<<"$nginx_config"; then
-  fail "nginx-listen-443-forbidden"
-else
-  pass "nginx-listen-443-absent"
-fi
-if grep -Eiq 'ssl_certificate|ssl_certificate_key|acme\.sh|certbot' <<<"$nginx_config"; then
-  fail "nginx-certificate-or-acme-config-forbidden"
-else
-  pass "nginx-certificate-and-acme-config-absent"
+if (( require_tls )); then
+  if grep -Eq '^[[:space:]]*ssl_certificate[[:space:]]+/etc/letsencrypt/live/ditedog-origin/fullchain\.pem;' <<<"$nginx_config"; then
+    pass "nginx-origin-certificate"
+  else
+    fail "nginx-origin-certificate"
+  fi
+  if systemctl is-enabled --quiet ditedog-renew.timer && systemctl is-active --quiet ditedog-renew.timer \
+    && ! systemctl is-failed --quiet ditedog-renew.service; then
+    pass "certbot-renewal-timer"
+  else
+    fail "certbot-renewal-timer"
+  fi
 fi
 for exact_host in "$public_host" "$admin_host"; do
   if grep -Fq "$exact_host" <<<"$nginx_config"; then
@@ -106,11 +114,6 @@ if grep -Eq '[[:space:]](0\.0\.0\.0|\*|\[::\]):80[[:space:]]' <<<"$listens"; the
 else
   fail "host-listen-80"
 fi
-if grep -Eq '[[:space:]]([^[:space:]]*:)?443[[:space:]]' <<<"$listens"; then
-  fail "host-listen-443-forbidden"
-else
-  pass "host-listen-443-absent"
-fi
 if grep -Eq '[[:space:]]127\.0\.0\.1:3000[[:space:]]' <<<"$listens" \
   && ! grep -Eq '[[:space:]](0\.0\.0\.0|\*|\[::\]):3000[[:space:]]' <<<"$listens"; then
   pass "app-loopback-3000-only"
@@ -118,31 +121,27 @@ else
   fail "app-loopback-3000-only"
 fi
 
-timer_text="$(systemctl list-timers --no-legend 2>/dev/null || true)"
-service_text="$(systemctl list-units --no-legend --type=service --state=active 2>/dev/null || true)"
-if grep -Eiq 'acme|certbot|letsencrypt' <<<"${timer_text}${service_text}"; then
-  fail "active-acme-certificate-scheduler-forbidden"
-else
-  pass "active-acme-certificate-scheduler-absent"
-fi
-if pgrep -af 'acme\.sh|certbot|letsencrypt' >/dev/null 2>&1; then
-  fail "active-acme-certificate-process-forbidden"
-else
-  pass "active-acme-certificate-process-absent"
-fi
-
-ready_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 --header "Host: $public_host" http://127.0.0.1:3000/api/health/ready || true)"
+ready_status="$(curl --noproxy '*' --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 --header "Host: $public_host" http://127.0.0.1:3000/api/health/ready || true)"
 if [[ "$ready_status" == "200" ]]; then
   pass "app-ready"
 else
   fail "app-ready"
 fi
 for exact_host in "$public_host" "$admin_host"; do
-  origin_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 --header "Host: $exact_host" http://127.0.0.1/ || true)"
+  origin_status="$(curl --noproxy '*' --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 --header "Host: $exact_host" http://127.0.0.1/ || true)"
   if [[ "$origin_status" =~ ^[23][0-9][0-9]$ ]]; then
     pass "http-origin-$exact_host"
   else
     fail "http-origin-$exact_host"
+  fi
+  if (( require_tls )); then
+    tls_status="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 \
+      --resolve "$exact_host:443:127.0.0.1" "https://$exact_host/" || true)"
+    if [[ "$tls_status" =~ ^[23][0-9][0-9]$ ]]; then
+      pass "https-origin-$exact_host"
+    else
+      fail "https-origin-$exact_host"
+    fi
   fi
 done
 

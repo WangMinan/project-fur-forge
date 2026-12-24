@@ -49,18 +49,20 @@ export function validateSecurityObservabilityPolicy(policy) {
     https?.forceHttps !== true
     || https.certificateManagement !== 'esa-managed'
     || https.certificateHostsSource !== 'T53-F1-exact-public-hosts'
-    || https.originProtocol !== 'http'
-    || https.originPort !== 80
-    || https.originTlsEnabled !== false
+    || https.originProtocol !== 'https'
+    || https.originPort !== 443
+    || https.originTlsEnabled !== true
+    || https.originVerify !== true
+    || https.originMtls !== false
   ) {
-    throw new Error('ESA edge HTTPS or HTTP origin contract drifted.')
+    throw new Error('ESA edge HTTPS or HTTPS origin contract drifted.')
   }
 
   const origin = policy.originProtection
   if (
     origin?.requiredForProduction !== true
     || origin.allowEsaConvergedNodeIpsOnly !== true
-    || JSON.stringify(origin.ecsPublicPorts) !== '[80]'
+    || JSON.stringify(origin.ecsPublicPorts) !== '[80,443]'
     || origin.appListen !== '127.0.0.1:3000'
     || origin.esaIpListSource !== 'T53-F2-console-current-list'
     || origin.ipListChangeRequiresReview !== true
@@ -139,10 +141,10 @@ export function validateSecurityObservabilityPolicy(policy) {
     'nginxConfigTestRequired',
     'reloadRequiresSuccessfulConfigTest',
     'listen80Required',
-    'listen443Forbidden',
-    'nginxCertificateConfigForbidden',
-    'activeAcmeSchedulerForbidden',
-    'activeAcmeProcessForbidden',
+    'listen443Required',
+    'nginxCertificateConfigRequired',
+    'activeAcmeSchedulerRequired',
+    'httpsOriginReadyRequired',
     'inactiveCertificateResidueAllowed',
     'httpOriginReadyRequired',
   ]) {
@@ -185,6 +187,7 @@ export function validateObservabilityEvidenceTemplate(template) {
   if (
     JSON.stringify(security?.exactHosts) !== '[]'
     || security.httpsForced !== false
+    || security.originVerify !== false
     || JSON.stringify(security.esaManagedCertificates) !== '[]'
     || security.wafMode !== null
     || JSON.stringify(security.rateLimitThresholds) !== '[]'
@@ -217,11 +220,11 @@ export function validateObservabilityEvidenceTemplate(template) {
     'nginxConfigTest',
     'safeReloadTest',
     'listen80',
-    'listen443Absent',
+    'listen443',
     'appLoopbackOnly',
-    'nginxCertificateConfigAbsent',
-    'activeAcmeSchedulerAbsent',
-    'activeAcmeProcessAbsent',
+    'nginxCertificateConfig',
+    'activeAcmeScheduler',
+    'httpsOriginReady',
     'httpOriginReady',
   ]) {
     if (host?.[key] !== false) {

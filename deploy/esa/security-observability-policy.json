@@ -10,14 +10,16 @@
     "forceHttps": true,
     "certificateManagement": "esa-managed",
     "certificateHostsSource": "T53-F1-exact-public-hosts",
-    "originProtocol": "http",
-    "originPort": 80,
-    "originTlsEnabled": false
+    "originProtocol": "https",
+    "originPort": 443,
+    "originTlsEnabled": true,
+    "originVerify": true,
+    "originMtls": false
   },
   "originProtection": {
     "requiredForProduction": true,
     "allowEsaConvergedNodeIpsOnly": true,
-    "ecsPublicPorts": [80],
+    "ecsPublicPorts": [80, 443],
     "appListen": "127.0.0.1:3000",
     "esaIpListSource": "T53-F2-console-current-list",
     "ipListChangeRequiresReview": true
@@ -134,7 +136,7 @@
     {
       "id": "nginx-origin",
       "source": "ecs",
-      "metric": "nginx-active-config-reload-http80",
+      "metric": "nginx-active-config-reload-http80-https443-certificate-renewal",
       "threshold": null,
       "thresholdSource": "T53-live-verification"
     },
@@ -150,10 +152,10 @@
     "nginxConfigTestRequired": true,
     "reloadRequiresSuccessfulConfigTest": true,
     "listen80Required": true,
-    "listen443Forbidden": true,
-    "nginxCertificateConfigForbidden": true,
-    "activeAcmeSchedulerForbidden": true,
-    "activeAcmeProcessForbidden": true,
+    "listen443Required": true,
+    "nginxCertificateConfigRequired": true,
+    "activeAcmeSchedulerRequired": true,
+    "httpsOriginReadyRequired": true,
     "inactiveCertificateResidueAllowed": true,
     "httpOriginReadyRequired": true
   }

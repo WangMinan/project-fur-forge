@@ -1,6 +1,7 @@
 # T52-E6 · /etc/nginx/conf.d/ditedog.conf.
 # Replace all three Host placeholders only after T53-F1 confirms the matching
 # PUBLIC_BASE_URL, ADMIN_BASE_URL, and MEDIA_BASE_URL values.
+# Bootstrap with HTTP. Only strip the ORIGIN_TLS markers after issuance.
 
 upstream ditedog_app {
     server 127.0.0.1:3000;
@@ -11,6 +12,9 @@ upstream ditedog_app {
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
+    # ORIGIN_TLS listen 443 ssl default_server;
+    # ORIGIN_TLS listen [::]:443 ssl default_server;
+    # ORIGIN_TLS ssl_reject_handshake on;
     server_name _;
     return 421;
 }
@@ -20,6 +24,9 @@ server {
     listen 80;
     listen [::]:80;
     server_name @@MEDIA_HOST@@;
+    # ORIGIN_TLS listen 443 ssl;
+    # ORIGIN_TLS listen [::]:443 ssl;
+    # ORIGIN_TLS ssl_reject_handshake on;
 
     return 421;
 }
@@ -28,6 +35,11 @@ server {
     listen 80;
     listen [::]:80;
     server_name @@PUBLIC_HOST@@ @@ADMIN_HOST@@;
+    # ORIGIN_TLS listen 443 ssl;
+    # ORIGIN_TLS listen [::]:443 ssl;
+    # ORIGIN_TLS ssl_certificate /etc/letsencrypt/live/ditedog-origin/fullchain.pem;
+    # ORIGIN_TLS ssl_certificate_key /etc/letsencrypt/live/ditedog-origin/privkey.pem;
+    # ORIGIN_TLS ssl_protocols TLSv1.2 TLSv1.3;
 
     server_tokens off;
     client_max_body_size 32m;
@@ -42,6 +54,14 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
     add_header Cross-Origin-Opener-Policy same-origin always;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/ditedog-acme;
+        default_type text/plain;
+        try_files $uri =404;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
 
     # Health is checked locally; ESA/public clients do not receive it.
     location = /api/health {

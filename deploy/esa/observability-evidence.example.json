@@ -16,6 +16,7 @@
   "edgeSecurity": {
     "exactHosts": [],
     "httpsForced": false,
+    "originVerify": false,
     "esaManagedCertificates": [],
     "wafMode": null,
     "rateLimitThresholds": [],
@@ -45,11 +46,11 @@
     "nginxConfigTest": false,
     "safeReloadTest": false,
     "listen80": false,
-    "listen443Absent": false,
+    "listen443": false,
     "appLoopbackOnly": false,
-    "nginxCertificateConfigAbsent": false,
-    "activeAcmeSchedulerAbsent": false,
-    "activeAcmeProcessAbsent": false,
+    "nginxCertificateConfig": false,
+    "activeAcmeScheduler": false,
+    "httpsOriginReady": false,
     "httpOriginReady": false
   },
   "notes": []

@@ -25,7 +25,7 @@
    - wildcard 临时记录已经收敛为公开/管理精确记录；
    - ESA 边缘证书覆盖正式公开、管理和媒体 Host；
    - 浏览器侧强制 HTTPS；
-   - 页面/API 回源固定为 `${ORIGIN_HOST}:80`、协议 HTTP；
+   - 公开与管理 Host 用 HTTPS 443 回源并强制校验，保留 HTTP 80。见[签发和回滚](../deploy/host/ORIGIN-TLS.md)。
    - 回源 Host 保留访客请求的精确 Host。
 3. **ESA 媒体回源**
    - `public-media.ditedog.com` 使用同账号私有 OSS 回源；
@@ -44,8 +44,8 @@
    - `/api/**`、管理 Host、登录/会话、写操作和首版 SSR HTML 绕过共享缓存；
    - `/_nuxt/**` 与 `prod/web/**` 使用不可变资源缓存；
    - 404 短缓存，源站错误/404 不提供 stale；
-   - 启用源站保护/WAF；ECS 安全组的 80 只允许 ESA 回源地址；
-   - ECS 不开放 443 和 3000；
+   - 启用源站保护/WAF；目标为 ECS 安全组的 80/443 只允许 ESA 回源地址；
+   - ECS 不开放 3000；
    - 配置流量、4xx/5xx、purge、证书、ECS 磁盘、Nginx、容器和 ready 告警。
 6. **Secret**
    - 本版本 OSS 与 ESA API 共用现有一套全权限阿里云 AK/SK；
@@ -233,14 +233,14 @@ ss -lntp | grep '127.0.0.1:3000'
 ```bash
 cd "$DEPLOY_DIR"
 
-nginx -v 2>&1 | grep -Fx 'nginx version: nginx/1.30.5'
+nginx -v
 systemctl is-enabled nginx
 systemctl is-active nginx
 ```
 
 `1.30.5` 为 2026-10-09 现场核验版本；后续不一致时先记录并评估，不自动安装或降级。CI 的 Nginx 测试镜像版本不代表生产包版本。
 
-然后只备份并替换目标机实际使用的两个文件：
+以下步骤要求已有证书且定时器已启用。首次签发见[回源手册](../deploy/host/ORIGIN-TLS.md)。
 
 ```bash
 cd "$DEPLOY_DIR"
@@ -273,6 +273,7 @@ sed \
   -e "s/@@PUBLIC_HOST@@/$PUBLIC_HOST/g" \
   -e "s/@@ADMIN_HOST@@/$ADMIN_HOST/g" \
   -e "s/@@MEDIA_HOST@@/$MEDIA_HOST/g" \
+  -e 's/^    # ORIGIN_TLS /    /' \
   deploy/nginx/app.conf.template >"$NGINX_CANDIDATE"
 ! grep -q '@@' "$NGINX_CANDIDATE"
 
@@ -323,7 +324,7 @@ docker compose ps
 nginx -t
 systemctl is-active nginx
 ss -lntp | grep -E '(:80|127.0.0.1:3000)'
-! ss -lntp | grep ':443'
+ss -lntp | grep ':443'
 ```
 
 之后再从正式域名做三视口、登录、上传、发布、下架/purge、告警和恢复验收。

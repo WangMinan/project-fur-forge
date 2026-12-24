@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew the Ditedog origin certificate and reload Nginx after validation
+Wants=network-online.target
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/certbot renew --quiet --cert-name ditedog-origin --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"

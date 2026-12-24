@@ -32,7 +32,7 @@ describe('T52-E6 production deployment contract', () => {
     expect(compose).not.toContain('TLS_CERT')
   })
 
-  it('matches the real systemd Nginx HTTP-only file layout', () => {
+  it('supports an HTTP bootstrap and a verified dual-port origin', () => {
     const template = source('deploy/nginx/app.conf.template')
     const connectionMap = source('deploy/nginx/00-connection-map.conf')
     const handbook = source(
@@ -71,18 +71,21 @@ describe('T52-E6 production deployment contract', () => {
     expect(handbookReplacements).toEqual(templatePlaceholders)
   })
 
-  it('checks active ACME runtime state without blocking on inert host residue', () => {
+  it('serves challenges outside Nitro and checks both HTTPS hosts and renewal', () => {
+    const template = source('deploy/nginx/app.conf.template')
+    const tls = template.replaceAll('    # ORIGIN_TLS ', '    ')
+    expect(template).toContain('location ^~ /.well-known/acme-challenge/')
+    expect(template).toContain('try_files $uri =404;')
+    expect(tls).toContain('listen 443 ssl default_server;')
+    expect(tls.match(/ssl_reject_handshake on;/gu)).toHaveLength(2)
+    expect(tls).toContain('ssl_certificate /etc/letsencrypt/live/ditedog-origin/fullchain.pem;')
     const verifier = source('deploy/host/verify-http-origin.sh')
-
-    expect(verifier).toContain('nginx-listen-443-forbidden')
-    expect(verifier).toContain('nginx-certificate-or-acme-config-forbidden')
-    expect(verifier).toContain('systemctl list-timers --no-legend')
-    expect(verifier).toContain('systemctl list-units --no-legend --type=service --state=active')
-    expect(verifier).toContain('active-acme-certificate-process-forbidden')
-    expect(verifier).not.toContain('list-timers --all')
-    expect(verifier).not.toContain('list-units --all')
-    expect(verifier).not.toContain('find /etc/letsencrypt')
-    expect(verifier).not.toContain('host-certificate-files-forbidden')
+    expect(verifier).toContain('--resolve "$exact_host:443:127.0.0.1"')
+    expect(verifier).toContain('systemctl is-active --quiet ditedog-renew.timer')
+    const service = source('deploy/host/ditedog-renew.service')
+    expect(service).toContain('certbot renew --quiet --cert-name ditedog-origin')
+    expect(service).toContain('nginx -t && /usr/bin/systemctl reload nginx')
+    expect(source('deploy/host/ditedog-renew.timer')).toContain('Persistent=true')
   })
 
   it('keeps the production example intentionally blocked until real values exist', () => {
