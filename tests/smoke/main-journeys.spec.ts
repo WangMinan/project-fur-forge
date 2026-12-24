@@ -758,6 +758,8 @@ test('委托申请成功并且私有设定图不生成公开对象', async ({ pa
   ] as const) {
     await page.setViewportSize({ width, height })
     await page.goto(`${publicBaseURL}/commission/apply`)
+    await expect(page.getByLabel('中国大陆手机号（选填）')).toHaveJSProperty('required', false)
+    await expect(page.getByLabel(/^QQ/u)).toHaveJSProperty('required', true)
     await expect(page.getByLabel(/已年满 18 周岁/u)).not.toBeChecked()
     await expect(page.getByLabel(/已阅读《隐私政策》/u)).not.toBeChecked()
     expect(await page.evaluate(() => (
@@ -766,8 +768,15 @@ test('委托申请成功并且私有设定图不生成公开对象', async ({ pa
   }
   await fillCommission(page, {
     nickname: 'Smoke 成功申请',
-    phone: '19900000001',
+    phone: '',
   })
+  const phone = page.locator('#commission-phone')
+  await phone.fill('12')
+  await phone.press('Tab')
+  await expect(page.locator('#commission-phone-error')).toBeVisible()
+  await phone.clear()
+  await phone.press('Tab')
+  await expect(page.locator('#commission-phone-error')).toHaveCount(0)
   await expect(page.getByLabel(/已年满 18 周岁/u)).not.toBeChecked()
   await expect(page.getByLabel(/已阅读《隐私政策》/u)).not.toBeChecked()
   await page.getByRole('button', { name: '确认提交' }).click()

@@ -181,6 +181,35 @@ describe('manual commissions', () => {
     finally { after.sqlite.close() }
   })
 
+  it('preserves manual records and request retries when website phone becomes optional', async () => {
+    const file = resolve(directory, 'optional-phone.db')
+    await migrateDatabase(file, { migrationsFolder: migrationsThrough(file, '0063_home_adoption_order') })
+    const before = openDatabase(file)
+    const input = { requestId: randomUUID(), fields: { ...fields(), otherContact: '虚构补录联系方式', originalAppliedOn: '2026-01-02' } }
+    const snapshot = (db: typeof before) => ({
+      rows: db.sqlite.prepare('SELECT * FROM commission_submissions').all(),
+      requests: db.sqlite.prepare('SELECT * FROM commission_create_requests').all(),
+      objects: db.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type IN ('trigger', 'index') ORDER BY name").all(),
+    })
+    let expected
+    let id
+    try {
+      before.sqlite.prepare(`INSERT INTO users (id, username, password_hash, password_changed_at, created_at, updated_at)
+        VALUES (?, 'migration-test', 'hash', 1, 1, 1)`).run(actor)
+      id = createManualCommission(before.sqlite, actor, input).id
+      expected = snapshot(before)
+    }
+    finally { before.sqlite.close() }
+    await migrateDatabase(file)
+    const after = openDatabase(file)
+    try {
+      expect(snapshot(after)).toEqual(expected)
+      expect(createManualCommission(after.sqlite, actor, input).id).toBe(id)
+      expect(after.sqlite.pragma('foreign_key_check')).toEqual([])
+    }
+    finally { after.sqlite.close() }
+  })
+
   it('keeps public pending-phone rejection when a manual application exists, and rejects admin upload consumption by visitors', async () => {
     const phone = { countryCode: '+86' as const, number: '19900000119' }
     createManualCommission(database.sqlite, actor, { requestId: randomUUID(), fields: { ...fields(), phone } })

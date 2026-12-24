@@ -86,7 +86,7 @@ export const createCommissionSubmissionRequestSchema = z.object({
   expectedUploadVersion: resourceVersionSchema,
   nickname: z.string().trim().min(1).max(50),
   species: z.string().trim().min(1).max(50),
-  phone: commissionPhoneSchema,
+  phone: commissionPhoneSchema.nullish(),
   qq: z.string().regex(/^[1-9]\d{4,11}$/u),
   heightCm: z.number().int().min(80).max(250),
   weightKg: z.number().min(20).max(300).multipleOf(0.1),

@@ -27,6 +27,7 @@
 | 需求17 · 后台录入已有委托 | 本地实现与自动验证完成；已提供本地预览 | [STATE](需求17-后台录入已有委托/STATE.md) · [SPEC](需求17-后台录入已有委托/requirements/SPEC.md) · [TASKS](需求17-后台录入已有委托/implementation/TASKS.md) |
 | 需求18 · 大图手动构图 | 用户已验收 | [STATE](需求18-大图手动构图/STATE.md) · [SPEC](需求18-大图手动构图/requirements/SPEC.md) · [TASKS](需求18-大图手动构图/implementation/TASKS.md) |
 | 需求19 · 已领养作品发布 | 用户已验收 | [STATE](需求19-已领养作品发布/STATE.md) · [SPEC](需求19-已领养作品发布/requirements/SPEC.md) · [TASKS](需求19-已领养作品发布/implementation/TASKS.md) |
+| 需求20 · 官网委托手机号选填 | 本地实现，待发布 | [STATE](需求20-官网委托手机号选填/STATE.md) · [SPEC](需求20-官网委托手机号选填/requirements/SPEC.md) · [TASKS](需求20-官网委托手机号选填/implementation/TASKS.md) |
 
 ## 按主题补读
 

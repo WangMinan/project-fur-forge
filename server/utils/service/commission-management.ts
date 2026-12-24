@@ -543,11 +543,12 @@ export function createCommissionSubmission(
     throw new ServiceError(409, 'CONFLICT', 'Commission upload has expired.')
   }
 
-  const hasPendingPhone = () => Number(sqlite.prepare(`
+  const phoneNumber = input.phone?.number ?? null
+  const hasPendingPhone = () => phoneNumber !== null && Number(sqlite.prepare(`
     SELECT count(*)
     FROM commission_submissions
     WHERE phone_country_code = '+86' AND phone_number = ? AND status = 'pending'
-  `).pluck().get(input.phone.number)) > 0
+  `).pluck().get(phoneNumber)) > 0
 
   if (hasPendingPhone()) {
     throw new ServiceError(
@@ -599,7 +600,7 @@ export function createCommissionSubmission(
           receiptCode,
           input.nickname,
           input.species,
-          input.phone.number,
+          phoneNumber,
           input.qq,
           input.heightCm,
           Math.round(input.weightKg * 10),

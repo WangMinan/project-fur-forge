@@ -114,7 +114,7 @@ function validateField(key: FieldKey) {
   if (key === 'species' && (!form.species.trim() || form.species.trim().length > 50)) {
     errors.species = '请填写 1–50 字物种'
   }
-  if (key === 'phone' && !/^1[3-9]\d{9}$/u.test(form.phone)) {
+  if (key === 'phone' && form.phone.trim() && !/^1[3-9]\d{9}$/u.test(form.phone.trim())) {
     errors.phone = '请填写 11 位中国大陆手机号'
   }
   if (key === 'qq' && !/^[1-9]\d{4,11}$/u.test(form.qq)) {
@@ -319,7 +319,7 @@ async function submit() {
           expectedUploadVersion: session.version,
           nickname: form.nickname.trim(),
           species: form.species.trim(),
-          phone: { countryCode: '+86', number: form.phone },
+          phone: form.phone.trim() ? { countryCode: '+86', number: form.phone.trim() } : null,
           privacyNoticeAcknowledged: form.privacyNoticeAcknowledged,
           qq: form.qq,
           heightCm: Number(form.heightCm),
@@ -447,8 +447,7 @@ onBeforeUnmount(() => {
           <PublicFormField
             id="commission-phone"
             v-model="form.phone"
-            label="中国大陆手机号"
-            required
+            label="中国大陆手机号（选填）"
             :disabled="busy || submissionUncertain"
             :error="errors.phone"
             prefix="+86" inputmode="numeric" autocomplete="tel-national" maxlength="11"

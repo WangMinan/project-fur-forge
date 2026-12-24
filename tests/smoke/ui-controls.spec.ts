@@ -375,7 +375,7 @@ test('landscape commission fields keep equal control height and top alignment af
       const left = page.locator(`#${leftId}`)
       const right = page.locator(`#${rightId}`)
       for (const invalid of [left, right]) {
-        await invalid.fill('')
+        await invalid.fill(invalid === left && leftId === 'commission-phone' ? '12' : '')
         await invalid.focus()
         await page.getByRole('heading', { name: '申请信息', exact: true }).click()
         await expect(invalid).toHaveAttribute('aria-invalid', 'true')

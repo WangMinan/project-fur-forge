@@ -16,6 +16,7 @@ import {
 } from '../../server/utils/repository/commission-email'
 import { deliverNextCommissionEmail, smtpFailure } from '../../server/utils/runner/commission-email'
 import { commissionRecipientsSchema } from '../../shared/schemas/commission-email'
+import { createCommissionSubmissionRequestSchema } from '../../shared/schemas/commission'
 import { getPublicSiteContent } from '../../server/utils/service/site-content'
 import { FakeMediaStorage } from '../helpers/fake-media-storage'
 
@@ -43,7 +44,7 @@ function setRecipients(recipients: string[]) {
   sqlite.prepare('UPDATE site_content SET commission_notification_recipients_json = ?').run(JSON.stringify(recipients))
   cancelRemovedCommissionEmails(sqlite, now)
 }
-async function seed(enabled = true) {
+async function seed(enabled = true, phone: typeof input.phone | null = input.phone) {
   await createCommissionUpload(sqlite, storage, { appEnv: 'test' }, {
     contentType: 'image/png', byteSize: content.length,
     contentMd5: createHash('md5').update(content).digest('base64'), sha256: createHash('sha256').update(content).digest('hex'),
@@ -51,7 +52,7 @@ async function seed(enabled = true) {
   }, { id: ID, keyPrefix: 'test/mail', now: NOW, objectToken: 'c'.repeat(48), token: TOKEN })
   storage.seedPrivate(storage.signedPuts.at(-1)!.objectKey, content, 'image/png')
   await completeCommissionUpload(sqlite, storage, ID, TOKEN, 1, NOW + 1)
-  return createCommissionSubmission(sqlite, input, TOKEN, { id: ID, now: NOW + 2, notificationsEnabled: enabled })
+  return createCommissionSubmission(sqlite, { ...input, phone }, TOKEN, { id: ID, now: NOW + 2, notificationsEnabled: enabled })
 }
 function deliver(send = vi.fn().mockResolvedValue(undefined)) {
   return deliverNextCommissionEmail({ sqlite, storage, config, send, now: () => now })
@@ -68,6 +69,19 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); sqlite.close(); rmSync(directory, { recursive: true, force: true }) })
 
 describe('commission email contract', () => {
+  it('accepts an omitted or null phone, keeps QQ required and renders missing phone in mail', async () => {
+    const { phone, ...withoutPhone } = input
+    expect(createCommissionSubmissionRequestSchema.safeParse(withoutPhone).success).toBe(true)
+    expect(createCommissionSubmissionRequestSchema.safeParse({ ...input, phone: null }).success).toBe(true)
+    expect(createCommissionSubmissionRequestSchema.safeParse({ ...withoutPhone, qq: undefined }).success).toBe(false)
+    expect(createCommissionSubmissionRequestSchema.safeParse({ ...input, phone: { ...phone, number: '12' } }).success).toBe(false)
+    await seed(true, null)
+    expect(sqlite.prepare('SELECT phone_number, qq FROM commission_submissions').get()).toEqual({ phone_number: null, qq: input.qq })
+    const send = vi.fn().mockResolvedValue(undefined)
+    await deliver(send)
+    expect(send.mock.calls[0]![0].text).toContain(`手机号：未填写\nQQ：${input.qq}`)
+  })
+
   it('validates SMTP without taking the application down, including TLS modes and disabled values', () => {
     expect(smtpConfiguration(config).status).toBe('ready')
     expect(smtpConfiguration({ ...config, smtpPort: '587' }).status).toBe('invalid')
