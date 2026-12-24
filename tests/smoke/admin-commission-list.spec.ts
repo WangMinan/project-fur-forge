@@ -1,3 +1,4 @@
+import { websiteFields } from '../helpers/commission-fields'
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { adminBaseURL, E2E_DATABASE_FILE, loginAsAdmin } from '../e2e/helpers/auth'
@@ -54,10 +55,9 @@ test('commission all-status API preserves filters, validation and private list f
       `).run(id, `test/commission/${id}.png`, 'a'.repeat(64))
       sqlite.prepare(`
         INSERT INTO commission_submissions (
-          id, receipt_code, nickname, phone_country_code, phone_number, qq,
-          height_cm, weight_kg_tenths, design_asset_id, status, created_at, updated_at, handled_at, handled_by
-        ) VALUES (?, ?, '虚构筛选测试', '+86', ?, '100001', 170, 600, ?, ?, ?, ?, ?, ?)
-      `).run(id, `DD-${id.slice(0, 8).toUpperCase()}`, `1990000000${index}`, id, status, index + 1, index + 1,
+          id, receipt_code, nickname, phone_country_code, phone_cipher, phone_index, qq_cipher, qq_index, height_cipher, weight_cipher, design_asset_id, status, created_at, updated_at, handled_at, handled_by
+        ) VALUES (?, ?, '虚构筛选测试', '+86', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(id, `DD-${id.slice(0, 8).toUpperCase()}`, ...websiteFields(id, `1990000000${index}`, '100001'), id, status, index + 1, index + 1,
         status === 'pending' ? null : index + 1, status === 'pending' ? null : session.user.id)
     }
     for (const status of ['all', 'pending', 'accepted', 'rejected']) {

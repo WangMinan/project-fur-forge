@@ -1,6 +1,8 @@
-import { resolveDatabaseFile } from '../utils/database'
+import { assertDatabaseMigrated, resolveDatabaseFile } from '../utils/database'
 import { getRuntimeConfig } from '../utils/runtime-config'
 
 export default defineNitroPlugin(() => {
-  resolveDatabaseFile(getRuntimeConfig())
+  const config = getRuntimeConfig()
+  const file = resolveDatabaseFile(config)
+  if (config.appEnv === 'production') assertDatabaseMigrated(file)
 })

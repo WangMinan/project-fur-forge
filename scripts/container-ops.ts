@@ -138,6 +138,8 @@ async function run() {
     }
 
     case 'preflight': {
+      const { assertDatabaseMigrated, resolveDatabaseFile } = await import('../server/utils/database')
+      assertDatabaseMigrated(resolveDatabaseFile(config))
       // OSS 凭据与双 Bucket 的昂贵探测放在这里，不放在 readiness。
       // oss-preflight.mjs 已是独立可执行 JS，直接以子进程运行，
       // 不为它虚构一个不存在的导出。

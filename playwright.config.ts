@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -33,6 +34,12 @@ const baseURL = `http://127.0.0.1:${port}`
 const adminBaseURL = `http://localhost:${port}`
 const mediaBaseURL = `http://127.0.0.2:${port}`
 const smokeRun = process.env.E2E_SMOKE === '1'
+
+if (!inheritRun || !process.env.PII_ENCRYPTION_KEY || !process.env.PII_INDEX_KEY) {
+  process.env.PII_ENCRYPTION_KEY = randomBytes(32).toString('base64')
+  process.env.PII_INDEX_KEY = randomBytes(32).toString('base64')
+  process.env.PII_KEY_VERSION = '1'
+}
 
 Object.assign(process.env, {
   E2E_ADMIN_BASE_URL: adminBaseURL,

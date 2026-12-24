@@ -1,3 +1,4 @@
+import { commissionPii } from '../../server/utils/commission-pii'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -76,7 +77,7 @@ describe('commission email contract', () => {
     expect(createCommissionSubmissionRequestSchema.safeParse({ ...withoutPhone, qq: undefined }).success).toBe(false)
     expect(createCommissionSubmissionRequestSchema.safeParse({ ...input, phone: { ...phone, number: '12' } }).success).toBe(false)
     await seed(true, null)
-    expect(sqlite.prepare('SELECT phone_number, qq FROM commission_submissions').get()).toEqual({ phone_number: null, qq: input.qq })
+    expect(sqlite.prepare('SELECT phone_cipher, qq_index FROM commission_submissions').get()).toEqual({ phone_cipher: null, qq_index: commissionPii().index('qq', input.qq) })
     const send = vi.fn().mockResolvedValue(undefined)
     await deliver(send)
     expect(send.mock.calls[0]![0].text).toContain(`手机号：未填写\nQQ：${input.qq}`)

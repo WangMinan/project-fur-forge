@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3'
+import { assertCommissionKeys } from '../commission-pii-migration'
 import {
   DATABASE_MIGRATIONS_FOLDER,
   migrationState,
@@ -10,6 +11,7 @@ import { getCommissionPrivacyPolicyReadiness } from './privacy-policy-readiness'
 
 export type ReadinessCheck =
   | 'baselineRecords'
+  | 'commissionKeysReady'
   | 'databaseOpen'
   | 'migrationsCurrent'
   | 'privacyPolicyReady'
@@ -34,6 +36,7 @@ export function evaluateReadiness(options: {
   databaseFile?: string
 } = {}): ReadinessResult {
   const checks: Record<ReadinessCheck, boolean> = {
+    commissionKeysReady: false,
     databaseOpen: false,
     migrationsCurrent: false,
     baselineRecords: false,
@@ -63,6 +66,8 @@ export function evaluateReadiness(options: {
     checks.baselineRecords = Number(siteContent) === 1
     checks.privacyPolicyReady = checks.baselineRecords
       && getCommissionPrivacyPolicyReadiness(sqlite).ready
+    assertCommissionKeys(sqlite)
+    checks.commissionKeysReady = true
   }
   catch (error) {
     safeLog('warn', 'Readiness check failed.', {

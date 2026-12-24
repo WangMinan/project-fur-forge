@@ -1,10 +1,10 @@
 const REDACTED = '[REDACTED]'
-const sensitiveKey = /(?:authorization|cookie|headers?|request.?body|body|session|token|secret|password|username|access.?key|signature|signed.?url|contact|email|phone|consent|deposit|payment|object.?key|original.?url)/i
+const sensitiveKey = /(?:authorization|qq|height[_.-]?cm|weight[_.-]?kg(?:[_.-]?tenths)?|other[_.-]?contact|internal[_.-]?note|phone[_.-]?number|pii[_.-]?(?:encryption|index)[_.-]?key|cookie|headers?|request.?body|body|session|token|secret|password|username|access.?key|signature|signed.?url|contact|email|phone|consent|deposit|payment|object.?key|original.?url)/i
 const urlPattern = /https?:\/\/[^\s"'<>]+/g
 const bearerPattern = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi
 const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi
 const privateObjectPathPattern = /\b(?:dev|test|prod)\/(?:original|draft|temp|preview)\/[^\s"'<>]+/gi
-const sensitiveAssignmentPattern = /((?:["']?)(?:authorization|cookie|session|token|secret|password|access[\s_.-]?key(?:[\s_.-]?(?:id|secret))?|signature|signed[\s_.-]?url|owner[\s_.-]?contact|contact|email|phone|consent[\s_.-]?note|object[\s_.-]?key|original[\s_.-]?(?:key|url))(?:["']?)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
+const sensitiveAssignmentPattern = /((?:["']?)(?:authorization|qq|height[_.-]?cm|weight[_.-]?kg(?:[_.-]?tenths)?|other[_.-]?contact|internal[_.-]?note|phone[_.-]?number|pii[_.-]?(?:encryption|index)[_.-]?key|cookie|session|token|secret|password|access[\s_.-]?key(?:[\s_.-]?(?:id|secret))?|signature|signed[\s_.-]?url|owner[\s_.-]?contact|contact|email|phone|consent[\s_.-]?note|object[\s_.-]?key|original[\s_.-]?(?:key|url))(?:["']?)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
 
 function redactUrls(value: string) {
   return value.replace(urlPattern, (candidate) => {

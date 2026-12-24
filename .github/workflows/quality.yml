@@ -145,6 +145,15 @@ jobs:
           cache-from: type=gha,scope=release-image
           cache-to: type=gha,mode=max,scope=release-image
 
+      - name: Generate ephemeral commission keys for deployment smoke
+        run: |
+          for key in PII_ENCRYPTION_KEY PII_INDEX_KEY; do
+            value="$(openssl rand -base64 32)"
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+          echo "PII_KEY_VERSION=1" >> "$GITHUB_ENV"
+
       - name: Exercise app-only Compose and one-shot operations
         env:
           APP_IMAGE_REF: project-fur-forge:quality

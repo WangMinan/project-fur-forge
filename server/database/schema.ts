@@ -378,6 +378,15 @@ export const commissionUploadSessions = sqliteTable('commission_upload_sessions'
   check('commission_upload_sessions_version_positive', sql`${table.version} > 0`),
 ])
 
+export const commissionKeyState = sqliteTable('commission_key_state', {
+  id: integer('id').primaryKey(),
+  verifier: text('verifier').notNull(),
+  cleanupPending: integer('cleanup_pending').notNull(),
+}, table => [
+  check('commission_singleton', sql`${table.id} = 1`),
+  check('commission_cleanup', sql`${table.cleanupPending} IN (0, 1)`),
+])
+
 export const commissionSubmissions = sqliteTable('commission_submissions', {
   id: text('id').primaryKey(),
   receiptCode: text('receipt_code').notNull(),
@@ -387,7 +396,7 @@ export const commissionSubmissions = sqliteTable('commission_submissions', {
   origin: text('origin').notNull().default('website'),
   channel: text('channel'),
   channelLabel: text('channel_label'),
-  otherContact: text('other_contact'),
+  contactCipher: text('contact_cipher'),
   originalAppliedOn: text('original_applied_on'),
   historicalHandledOn: text('historical_handled_on'),
   offlineAdultConfirmed: integer('offline_adult_confirmed').notNull().default(0),
@@ -398,35 +407,42 @@ export const commissionSubmissions = sqliteTable('commission_submissions', {
   // 所有新投递由请求 Schema 强制填写。
   species: text('species'),
   phoneCountryCode: text('phone_country_code').notNull().default('+86'),
-  phoneNumber: text('phone_number'),
-  qq: text('qq'),
-  heightCm: integer('height_cm'),
-  weightKgTenths: integer('weight_kg_tenths'),
+  phoneIndex: text('phone_index'),
+  qqIndex: text('qq_index'),
+  phoneCipher: text('phone_cipher'),
+  qqCipher: text('qq_cipher'),
+  heightCipher: text('height_cipher'),
+  weightCipher: text('weight_cipher'),
   designAssetId: text('design_asset_id')
     .references(() => assets.id, { onDelete: 'restrict' }),
   status: text('status').notNull().default('pending'),
-  internalNote: text('internal_note'),
+  noteCipher: text('note_cipher'),
   handledAt: integer('handled_at'),
   handledBy: text('handled_by').references(() => users.id, { onDelete: 'restrict' }),
   version: integer('version').notNull().default(1),
   ...timestampColumns(),
 }, table => [
-  index('commission_submissions_phone_idx').on(table.phoneNumber),
-  index('commission_submissions_qq_idx').on(table.qq),
+  ...[table.phoneCipher, table.qqCipher, table.heightCipher, table.weightCipher, table.contactCipher, table.noteCipher].map(column =>
+    check('commission_' + column.name, sql`${column} IS NULL OR (${column} GLOB 'v[1-9]*:*' AND length(${column}) >= 43)`)),
+  ...[table.phoneIndex, table.qqIndex].map(column =>
+    check('commission_' + column.name, sql`${column} IS NULL OR (length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*')`)),
+  check('commission_phone_pair', sql`(${table.phoneCipher} IS NULL) = (${table.phoneIndex} IS NULL)`),
+  check('commission_qq_pair', sql`(${table.qqCipher} IS NULL) = (${table.qqIndex} IS NULL)`),
+  index('commission_submissions_phone_idx').on(table.phoneIndex),
+  index('commission_submissions_qq_idx').on(table.qqIndex),
   check('commission_origin', sql`${table.origin} IN ('website', 'manual')`),
   check('commission_channel', sql`${table.channel} IN ('qq', 'wechat', 'other')`),
   check('commission_channel_label', sql`${table.channelLabel} IS NULL OR length(trim(${table.channelLabel})) BETWEEN 1 AND 50`),
-  check('commission_other_contact', sql`${table.otherContact} IS NULL OR length(trim(${table.otherContact})) BETWEEN 1 AND 200`),
   check('commission_offline_adult', sql`${table.offlineAdultConfirmed} IN (0, 1)`),
   check('commission_offline_privacy', sql`${table.offlinePrivacyConfirmed} IN (0, 1)`),
-  check('commission_origin_fields', sql`(${table.origin} = 'website' AND ${table.qq} IS NOT NULL AND ${table.heightCm} IS NOT NULL AND ${table.weightKgTenths} IS NOT NULL AND ${table.designAssetId} IS NOT NULL AND ${table.channel} IS NULL) OR (${table.origin} = 'manual' AND ${table.channel} IS NOT NULL AND ${table.createdBy} IS NOT NULL AND (${table.phoneNumber} IS NOT NULL OR ${table.qq} IS NOT NULL OR ${table.otherContact} IS NOT NULL) AND (${table.channel} != 'other' OR ${table.channelLabel} IS NOT NULL) AND (${table.status} != 'accepted' OR (${table.offlineAdultConfirmed} = 1 AND ${table.offlinePrivacyConfirmed} = 1)))`),
+  check('commission_origin_fields', sql`(${table.origin} = 'website' AND ${table.qqCipher} IS NOT NULL AND ${table.heightCipher} IS NOT NULL AND ${table.weightCipher} IS NOT NULL AND ${table.designAssetId} IS NOT NULL AND ${table.channel} IS NULL) OR (${table.origin} = 'manual' AND ${table.channel} IS NOT NULL AND ${table.createdBy} IS NOT NULL AND (${table.phoneCipher} IS NOT NULL OR ${table.qqCipher} IS NOT NULL OR ${table.contactCipher} IS NOT NULL) AND (${table.channel} != 'other' OR ${table.channelLabel} IS NOT NULL) AND (${table.status} != 'accepted' OR (${table.offlineAdultConfirmed} = 1 AND ${table.offlinePrivacyConfirmed} = 1)))`),
   check('commission_email_policy', sql`${table.emailNotificationPolicy} IN ('legacy', 'enabled', 'disabled', 'unconfigured')`),
   check('commission_email_deletion_pending', sql`${table.emailDeletionPending} IN (0, 1)`),
   check('commission_deletion_lease', sql`${table.deletionLeaseExpiresAt} IS NULL OR (${table.emailDeletionPending} = 1 AND ${table.deletionLeaseExpiresAt} > 0)`),
   uniqueIndex('commission_submissions_receipt_unique').on(table.receiptCode),
   uniqueIndex('commission_submissions_design_asset_unique').on(table.designAssetId),
   uniqueIndex('commission_submissions_pending_qq_unique')
-    .on(table.qq)
+    .on(table.qqIndex)
     .where(sql`${table.status} = 'pending' AND ${table.origin} = 'website'`),
   index('commission_submissions_status_created_idx').on(table.status, table.createdAt),
   check(
@@ -443,22 +459,8 @@ export const commissionSubmissions = sqliteTable('commission_submissions', {
   ),
   check('commission_submissions_country', sql`${table.phoneCountryCode} = '+86'`),
   check(
-    'commission_submissions_phone',
-    sql`length(${table.phoneNumber}) = 11 AND ${table.phoneNumber} GLOB '1[3-9]*' AND ${table.phoneNumber} NOT GLOB '*[^0-9]*'`,
-  ),
-  check(
-    'commission_submissions_qq',
-    sql`substr(${table.qq}, 1, 1) BETWEEN '1' AND '9' AND length(${table.qq}) BETWEEN 5 AND 12 AND ${table.qq} NOT GLOB '*[^0-9]*'`,
-  ),
-  check('commission_submissions_height', sql`${table.heightCm} BETWEEN 80 AND 250`),
-  check('commission_submissions_weight', sql`${table.weightKgTenths} BETWEEN 200 AND 3000`),
-  check(
     'commission_submissions_status',
     sql`${table.status} IN ('pending', 'accepted', 'rejected')`,
-  ),
-  check(
-    'commission_submissions_note',
-    sql`${table.internalNote} IS NULL OR (${table.internalNote} = trim(${table.internalNote}) AND length(${table.internalNote}) BETWEEN 1 AND 2000)`,
   ),
   check(
     'commission_submissions_handled',

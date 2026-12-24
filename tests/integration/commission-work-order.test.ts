@@ -1,3 +1,5 @@
+import { commissionPii } from '../../server/utils/commission-pii'
+import { websiteFields } from '../helpers/commission-fields'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -46,13 +48,12 @@ beforeEach(async () => {
   `).run(ASSET_ID, objectKey, digest, image.length, NOW, NOW)
   sqlite.prepare(`
     INSERT INTO commission_submissions (
-      id, receipt_code, nickname, species, phone_country_code, phone_number,
-      qq, height_cm, weight_kg_tenths, design_asset_id, status, internal_note,
+      id, receipt_code, nickname, species, phone_country_code, phone_cipher, phone_index, qq_cipher, qq_index, height_cipher, weight_cipher, design_asset_id, status, note_cipher,
       handled_at, handled_by, version, created_at, updated_at
-    ) VALUES (?, 'DD-PDFTEST01', '制作单测试', '犬科', '+86', '19900000000',
-              '100001', 170, 605, ?, 'accepted', '注意核对角色配色',
+    ) VALUES (?, 'DD-PDFTEST01', '制作单测试', '犬科', '+86', ?, ?, ?, ?, ?, ?, ?, 'accepted', ?,
               ?, ?, 2, ?, ?)
-  `).run(SUBMISSION_ID, ASSET_ID, NOW, USER_ID, NOW - 1_000, NOW)
+  `).run(SUBMISSION_ID, ...websiteFields(SUBMISSION_ID, '19900000000', '100001', 170, 605), ASSET_ID,
+    commissionPii().seal(SUBMISSION_ID, 'internalNote', '注意核对角色配色'), NOW, USER_ID, NOW - 1_000, NOW)
   storage.seedPrivate(objectKey, image, 'image/png', digest)
 })
 
@@ -63,8 +64,8 @@ afterEach(() => {
 
 describe('commission work order PDF', () => {
   it('paginates a long note instead of clipping private application information', async () => {
-    sqlite.prepare('UPDATE commission_submissions SET internal_note = ? WHERE id = ?')
-      .run('长备注应完整保留，不覆盖其他字段。'.repeat(100), SUBMISSION_ID)
+    sqlite.prepare('UPDATE commission_submissions SET note_cipher = ? WHERE id = ?')
+      .run(commissionPii().seal(SUBMISSION_ID, 'internalNote', '长备注应完整保留，不覆盖其他字段。'.repeat(100)), SUBMISSION_ID)
     const result = await buildCommissionWorkOrderPdf(sqlite, storage, SUBMISSION_ID)
     const pdf = await PDFDocument.load(result.content)
     expect(pdf.getPageCount()).toBeGreaterThan(2)
@@ -86,8 +87,8 @@ describe('commission work order PDF', () => {
 
   it('falls back to the complete font for uncommon characters', async () => {
     sqlite.prepare(`
-      UPDATE commission_submissions SET internal_note = ? WHERE id = ?
-    `).run('生僻字兜底：\u9F98', SUBMISSION_ID)
+      UPDATE commission_submissions SET note_cipher = ? WHERE id = ?
+    `).run(commissionPii().seal(SUBMISSION_ID, 'internalNote', '生僻字兜底：\u9F98'), SUBMISSION_ID)
 
     const result = await buildCommissionWorkOrderPdf(sqlite, storage, SUBMISSION_ID)
     const pdf = await PDFDocument.load(result.content)

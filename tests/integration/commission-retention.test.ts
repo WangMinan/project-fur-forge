@@ -1,3 +1,4 @@
+import { websiteFields } from '../helpers/commission-fields'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
@@ -90,7 +91,7 @@ let database: ReturnType<typeof openDatabase>
 let sqlite: Database.Database
 let store: ExactFakeStore
 
-function seedSubmission(options: { variantScope?: 'PRIVATE' | 'PUBLIC' } = {}) {
+function seedSubmission(options: { legacy?: boolean, variantScope?: 'PRIVATE' | 'PUBLIC' } = {}) {
   sqlite.prepare(`
     INSERT INTO users (
       id, username, password_hash, password_changed_at, created_at, updated_at
@@ -124,14 +125,20 @@ function seedSubmission(options: { variantScope?: 'PRIVATE' | 'PUBLIC' } = {}) {
     NOW - 4_000,
     NOW - 4_000,
   )
+  if (options.legacy) {
+    sqlite.prepare(`INSERT INTO commission_submissions (
+      id, receipt_code, nickname, species, phone_country_code, phone_number, qq, height_cm, weight_kg_tenths,
+      design_asset_id, status, handled_at, handled_by, version, created_at, updated_at
+    ) VALUES (?, 'DD-RETENTION01', '脱敏候选', '犬科', '+86', '19900000000', '100001', 170, 605,
+      ?, 'rejected', ?, ?, 2, ?, ?)`).run(SUBMISSION_ID, ASSET_ID, NOW, USER_ID, NOW - 20_000, NOW)
+    return
+  }
   sqlite.prepare(`
     INSERT INTO commission_submissions (
-      id, receipt_code, nickname, species, phone_country_code, phone_number,
-      qq, height_cm, weight_kg_tenths, design_asset_id, status,
+      id, receipt_code, nickname, species, phone_country_code, phone_cipher, phone_index, qq_cipher, qq_index, height_cipher, weight_cipher, design_asset_id, status,
       handled_at, handled_by, version, created_at, updated_at
-    ) VALUES (?, 'DD-RETENTION01', '脱敏候选', '犬科', '+86', '19900000000',
-      '100001', 170, 605, ?, 'rejected', ?, ?, 2, ?, ?)
-  `).run(SUBMISSION_ID, ASSET_ID, NOW, USER_ID, NOW - 20_000, NOW)
+    ) VALUES (?, 'DD-RETENTION01', '脱敏候选', '犬科', '+86', ?, ?, ?, ?, ?, ?, ?, 'rejected', ?, ?, 2, ?, ?)
+  `).run(SUBMISSION_ID, ...websiteFields(SUBMISSION_ID, '19900000000', '100001', 170, 605), ASSET_ID, NOW, USER_ID, NOW - 20_000, NOW)
 
   if (options.variantScope) {
     sqlite.pragma('ignore_check_constraints = ON')
@@ -190,7 +197,7 @@ describe('commission retention and exact single deletion', () => {
     const current = sqlite
     try {
       sqlite = legacy
-      seedSubmission()
+      seedSubmission({ legacy: true })
       legacy.prepare('UPDATE commission_submissions SET email_deletion_pending=1 WHERE id=?').run(SUBMISSION_ID)
     }
     finally { sqlite = current; legacy.close() }
@@ -381,13 +388,12 @@ describe('commission retention and exact single deletion', () => {
     )
     sqlite.prepare(`
       INSERT INTO commission_submissions (
-        id, receipt_code, nickname, species, phone_country_code, phone_number,
-        qq, height_cm, weight_kg_tenths, design_asset_id, status,
+        id, receipt_code, nickname, species, phone_country_code, phone_cipher, phone_index, qq_cipher, qq_index, height_cipher, weight_cipher, design_asset_id, status,
         version, created_at, updated_at
-      ) VALUES (?, 'DD-PENDING001', '过期复核', '狐科', '+86', '19800000000',
-        '100002', 180, 700, ?, 'pending', 1, ?, ?)
+      ) VALUES (?, 'DD-PENDING001', '过期复核', '狐科', '+86', ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?)
     `).run(
       '33333333-3333-4333-8333-333333333333',
+      ...websiteFields('33333333-3333-4333-8333-333333333333', '19800000000', '100002', 180, 700),
       PENDING_ASSET_ID,
       NOW - 184 * 24 * 60 * 60 * 1_000,
       NOW,

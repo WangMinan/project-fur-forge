@@ -442,6 +442,8 @@ describe('runtime configuration', () => {
     expect(envTemplateNames).toEqual([
       'APP_CONFIG_FILE',
       ...Object.values(RUNTIME_CONFIG_ENV),
+      // These secrets are read only by the encryption module, never from JSON.
+      'PII_ENCRYPTION_KEY', 'PII_INDEX_KEY', 'PII_KEY_VERSION',
     ])
     expect(new Set(envTemplateNames).size).toBe(envTemplateNames.length)
     expect(template.values).toHaveProperty('ossPrivateBucket', '')

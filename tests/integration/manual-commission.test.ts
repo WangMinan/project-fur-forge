@@ -1,3 +1,4 @@
+import { commissionPii } from '../../server/utils/commission-pii'
 import { randomUUID, createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,7 +10,7 @@ import { createCommissionUpload, completeCommissionUpload, cancelCommissionUploa
 import { enqueueCommissionEmails } from '../../server/utils/repository/commission-email'
 import { getCommissionEmails, requestCommissionEmailRetry } from '../../server/utils/service/commission-email'
 import { previewCommissionDeletion, executeCommissionDeletion } from '../../server/utils/service/commission-retention'
-import { manualCommissionFieldsSchema } from '../../shared/schemas/manual-commission'
+import { createManualCommissionSchema, manualCommissionFieldsSchema } from '../../shared/schemas/manual-commission'
 import { FakeMediaStorage } from '../helpers/fake-media-storage'
 import { setExactObjectStoreForTesting } from '../../server/utils/exact-object-storage'
 import { migrationsThrough } from '../helpers/migrations'
@@ -71,7 +72,7 @@ describe('manual commissions', () => {
     const parallel = { requestId: randomUUID(), fields: { ...fields(), phone: f.phone } }
     const parallelConfirmation = manualCommissionConflicts(database.sqlite, actor, { phone: f.phone, qq: parallel.fields.qq })
     createManualCommission(database.sqlite, actor, { ...parallel, conflictConfirmation: parallelConfirmation.confirmation })
-    expect(database.sqlite.prepare("SELECT count(*) FROM commission_submissions WHERE phone_number = ? AND status = 'pending'").pluck().get(f.phone.number)).toBe(2)
+    expect(database.sqlite.prepare("SELECT count(*) FROM commission_submissions WHERE phone_index = ? AND status = 'pending'").pluck().get(commissionPii().index('phone', f.phone.number))).toBe(2)
   })
 
   it('keeps dates separate, requires confirmations for acceptance, and permits missing measurements', () => {
@@ -196,7 +197,14 @@ describe('manual commissions', () => {
     try {
       before.sqlite.prepare(`INSERT INTO users (id, username, password_hash, password_changed_at, created_at, updated_at)
         VALUES (?, 'migration-test', 'hash', 1, 1, 1)`).run(actor)
-      id = createManualCommission(before.sqlite, actor, input).id
+      id = randomUUID()
+      const parsed = createManualCommissionSchema.parse(input)
+      const digest = createHash('sha256').update(JSON.stringify(['commission-create', input.requestId, parsed.fields, null])).digest('hex')
+      before.sqlite.prepare(`INSERT INTO commission_submissions
+        (id, receipt_code, origin, channel, created_by, nickname, qq, other_contact, original_applied_on, created_at, updated_at)
+        VALUES (?, 'DD-MANUAL01', 'manual', 'qq', ?, ?, ?, ?, ?, 1, 1)`)
+        .run(id, actor, input.fields.nickname, input.fields.qq, input.fields.otherContact, input.fields.originalAppliedOn)
+      before.sqlite.prepare('INSERT INTO commission_create_requests VALUES (?, ?, ?, ?)').run(input.requestId, actor, digest, id)
       expected = snapshot(before)
     }
     finally { before.sqlite.close() }
@@ -204,10 +212,18 @@ describe('manual commissions', () => {
     const after = openDatabase(file)
     try {
       expect(snapshot(after)).toEqual(expected)
-      expect(createManualCommission(after.sqlite, actor, input).id).toBe(id)
+      expect(after.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
       expect(after.sqlite.pragma('foreign_key_check')).toEqual([])
     }
     finally { after.sqlite.close() }
+    await migrateDatabase(file)
+    const encrypted = openDatabase(file)
+    try {
+      expect(createManualCommission(encrypted.sqlite, actor, input)).toMatchObject({
+        id, qq: input.fields.qq, otherContact: input.fields.otherContact, originalAppliedOn: input.fields.originalAppliedOn,
+      })
+    }
+    finally { encrypted.sqlite.close() }
   })
 
   it('blocks website submissions by pending manual QQ alone, and rejects admin upload consumption by visitors', async () => {

@@ -1,3 +1,5 @@
+import { commissionPii } from '../commission-pii'
+import type { CommissionPrivateFields, ProtectedCommissionFields } from '../commission-pii'
 import type Database from 'better-sqlite3'
 import type {
   CommissionSubmissionStatus,
@@ -30,11 +32,10 @@ export interface CommissionUploadRow {
   version: number
 }
 
-export interface CommissionSubmissionRow {
+export interface CommissionSubmissionSummary {
   origin: 'website' | 'manual'
   channel: 'qq' | 'wechat' | 'other' | null
   channelLabel: string | null
-  otherContact: string | null
   originalAppliedOn: string | null
   historicalHandledOn: string | null
   offlineAdultConfirmed: number
@@ -43,20 +44,17 @@ export interface CommissionSubmissionRow {
   designAssetId: string | null
   handledAt: number | null
   handledBy: string | null
-  heightCm: number | null
   id: string
-  internalNote: string | null
   nickname: string
   species: string | null
   phoneCountryCode: '+86'
-  phoneNumber: string | null
-  qq: string | null
   receiptCode: string
   status: CommissionSubmissionStatus
   updatedAt: number
   version: number
-  weightKgTenths: number | null
 }
+
+export type CommissionSubmissionRow = CommissionSubmissionSummary & CommissionPrivateFields
 
 const uploadColumns = `
   id, token_digest AS tokenDigest,
@@ -154,7 +152,7 @@ export function expireCommissionUpload(
   `).run(now, id, expectedVersion).changes
 }
 
-function submissionColumns(sqlite: Database.Database) {
+export function submissionColumns(sqlite: Database.Database) {
   // 部署窗口内允许新应用先只读旧库，避免管理列表因 species 尚未扩列而整体 500；
   // 新投递仍要求 0042 完成后才可写入 species。
   const hasSpecies = (sqlite.pragma(
@@ -162,14 +160,11 @@ function submissionColumns(sqlite: Database.Database) {
   ) as { name: string }[]).some(column => column.name === 'species')
   const manual = (sqlite.pragma('table_info(commission_submissions)') as { name: string }[]).some(column => column.name === 'origin')
   return `
-    ${manual ? `origin, channel, channel_label AS channelLabel, other_contact AS otherContact, original_applied_on AS originalAppliedOn, historical_handled_on AS historicalHandledOn, offline_adult_confirmed AS offlineAdultConfirmed, offline_privacy_confirmed AS offlinePrivacyConfirmed` : `'website' AS origin, NULL AS channel, NULL AS channelLabel, NULL AS otherContact, NULL AS originalAppliedOn, NULL AS historicalHandledOn, 0 AS offlineAdultConfirmed, 0 AS offlinePrivacyConfirmed`},
+    ${manual ? `origin, channel, channel_label AS channelLabel, original_applied_on AS originalAppliedOn, historical_handled_on AS historicalHandledOn, offline_adult_confirmed AS offlineAdultConfirmed, offline_privacy_confirmed AS offlinePrivacyConfirmed` : `'website' AS origin, NULL AS channel, NULL AS channelLabel, NULL AS originalAppliedOn, NULL AS historicalHandledOn, 0 AS offlineAdultConfirmed, 0 AS offlinePrivacyConfirmed`},
     id, receipt_code AS receiptCode, nickname,
     ${hasSpecies ? 'species' : 'NULL AS species'},
     phone_country_code AS phoneCountryCode,
-    phone_number AS phoneNumber, qq,
-    height_cm AS heightCm, weight_kg_tenths AS weightKgTenths,
     design_asset_id AS designAssetId, status,
-    internal_note AS internalNote,
     handled_at AS handledAt, handled_by AS handledBy,
     version, created_at AS createdAt, updated_at AS updatedAt
   `
@@ -184,23 +179,29 @@ export function listCommissionSubmissionRows(
     FROM commission_submissions
     ${status ? 'WHERE status = ?' : ''}
     ORDER BY created_at DESC, id
-  `).all(...(status ? [status] : [])) as CommissionSubmissionRow[]
+  `).all(...(status ? [status] : [])) as CommissionSubmissionSummary[]
 }
 
 export function hasPendingCommissionForQq(sqlite: Database.Database, qq: string) {
   return Boolean(sqlite.prepare(`
-    SELECT 1 FROM commission_submissions WHERE qq = ? AND status = 'pending' LIMIT 1
-  `).get(qq))
+    SELECT 1 FROM commission_submissions WHERE qq_index = ? AND status = 'pending' LIMIT 1
+  `).get(commissionPii().index('qq', qq)))
 }
 
 export function findCommissionSubmission(
   sqlite: Database.Database,
   id: string,
 ) {
-  return sqlite.prepare(`
-    SELECT ${submissionColumns(sqlite)}
+  const row = sqlite.prepare(`
+    SELECT ${submissionColumns(sqlite)}, phone_cipher, phone_index, qq_cipher, qq_index,
+      height_cipher, weight_cipher, note_cipher, contact_cipher
     FROM commission_submissions WHERE id = ?
-  `).get(id) as CommissionSubmissionRow | undefined
+  `).get(id) as (CommissionSubmissionSummary & ProtectedCommissionFields) | undefined
+  if (!row) return undefined
+  const { phone_cipher, phone_index, qq_cipher, qq_index, height_cipher, weight_cipher, note_cipher, contact_cipher, ...summary } = row
+  return { ...summary, ...commissionPii().reveal(id, {
+    phone_cipher, phone_index, qq_cipher, qq_index, height_cipher, weight_cipher, note_cipher, contact_cipher,
+  }) }
 }
 
 export function updateCommissionSubmissionRow(
@@ -216,14 +217,14 @@ export function updateCommissionSubmissionRow(
 ) {
   return sqlite.prepare(`
     UPDATE commission_submissions
-    SET status = ?, internal_note = ?,
+    SET status = ?, note_cipher = ?,
         handled_at = CASE WHEN ? = 'pending' THEN NULL ELSE ? END,
         handled_by = CASE WHEN ? = 'pending' THEN NULL ELSE ? END,
         version = version + 1, updated_at = ?
     WHERE id = ? AND version = ? AND email_deletion_pending = 0
   `).run(
     input.status,
-    input.internalNote,
+    commissionPii().seal(id, 'internalNote', input.internalNote),
     input.status,
     now,
     input.status,

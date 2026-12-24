@@ -19,6 +19,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import type { RuntimeConfig } from './runtime-config'
+import { assertCommissionKeys, finishPiiMigration, PII_MIGRATION, preparePiiMigration, verifyCommissionData } from './commission-pii-migration'
 import { getRuntimeConfig } from './runtime-config'
 
 export const DATABASE_BUSY_TIMEOUT_MS = 5_000
@@ -223,6 +224,10 @@ function assertRestorableDatabase(
   if (!state.complete) {
     throw new Error(`${label} does not match the current migrations.`)
   }
+  if (state.applied.some(entry => entry.createdAt === PII_MIGRATION)) {
+    assertCommissionKeys(sqlite)
+    verifyCommissionData(sqlite)
+  }
 }
 
 export function assertDatabaseMigrated(databaseFile: string) {
@@ -251,6 +256,7 @@ export function assertDatabaseMigrated(databaseFile: string) {
         `Database has ${state.pending.length} pending migration(s); run pnpm db:migrate first.`,
       )
     }
+    assertCommissionKeys(sqlite)
   }
   finally {
     sqlite.close()
@@ -404,6 +410,10 @@ export async function migrateDatabase(
     if (!before.historyMatches) {
       throw new Error('Database migration history does not match current files.')
     }
+    const encrypted = before.applied.some(entry => entry.createdAt === PII_MIGRATION)
+    const encrypting = before.pending.some(entry => entry.folderMillis === PII_MIGRATION)
+    if (encrypted) assertCommissionKeys(database.sqlite, true)
+    if (encrypting) preparePiiMigration(database.sqlite)
     const backupFile = existed && before.pending.length > 0
       ? await backupOpenDatabase(
           database.sqlite,
@@ -441,6 +451,7 @@ export async function migrateDatabase(
       database.sqlite.pragma('foreign_keys = ON')
     }
 
+    if (encrypted || encrypting) finishPiiMigration(database.sqlite)
     return {
       applied: before.pending.length,
       backupFile,
@@ -465,7 +476,15 @@ export function getDatabase() {
     )
   }
 
-  applicationDatabase ??= openDatabase(databaseFile)
+  if (!applicationDatabase) {
+    const database = openDatabase(databaseFile)
+    try { assertCommissionKeys(database.sqlite) }
+    catch (error) {
+      database.sqlite.close()
+      throw error
+    }
+    applicationDatabase = database
+  }
   return applicationDatabase
 }
 

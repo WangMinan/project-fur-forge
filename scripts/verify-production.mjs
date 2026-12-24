@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,6 +17,9 @@ const verificationEnv = {
   ...process.env,
   ADMIN_BASE_URL: adminBaseURL,
   APP_ENV: 'test',
+  PII_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  PII_INDEX_KEY: randomBytes(32).toString('base64'),
+  PII_KEY_VERSION: '1',
   DATABASE_FILE: databaseFile,
   MEDIA_BASE_URL: 'https://public-media.ditedog.com',
   OSS_UPLOAD_BASE_URL:

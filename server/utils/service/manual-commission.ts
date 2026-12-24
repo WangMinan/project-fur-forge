@@ -4,6 +4,7 @@ import { commissionConflictQuerySchema, createManualCommissionSchema, updateManu
 import type { ManualCommissionSave } from '../../../shared/schemas/manual-commission'
 import { findCommissionSubmission, findCommissionUpload } from '../repository/commission-repository'
 import { auditManualCommission, consumeManualUpload, manualRequest, matchingCommissions, recordManualRequest, retireManualImage, writeManualCommission } from '../repository/manual-commission'
+import { commissionPii } from '../commission-pii'
 import { getRuntimeConfig } from '../runtime-config'
 import { ServiceError } from '../service-error'
 import { assertCommissionUploadToken, commissionListItem, getCommissionSubmissionDetail } from './commission-management'
@@ -27,8 +28,8 @@ export function manualCommissionConflicts(sqlite: Database.Database, actorId: st
   return {
     confirmation: signature(['commission-conflict', actorId, phone, qq, excludeId ?? null, rows.map(row => [row.id, row.version])]),
     matches: rows.map(row => ({ ...commissionListItem(sqlite, row), reasons: [
-      ...(phone && row.phoneNumber === phone.number ? ['phone' as const] : []),
-      ...(qq && row.qq === qq ? ['qq' as const] : []),
+      ...(row.phoneMatch ? ['phone' as const] : []),
+      ...(row.qqMatch ? ['qq' as const] : []),
     ] })),
   }
 }
@@ -55,7 +56,9 @@ export function createManualCommission(sqlite: Database.Database, actorId: strin
   const parsed = createManualCommissionSchema.safeParse(raw)
   if (!parsed.success) throw invalid()
   const input = parsed.data
-  const hash = createHash('sha256').update(JSON.stringify(['commission-create', input.requestId, input.fields, input.upload ?? null])).digest('hex')
+  const digest = createHash('sha256').update(JSON.stringify(['commission-create', input.requestId, input.fields, input.upload ?? null])).digest('hex')
+  // Wrapping the historical digest also allows pre-migration retries without the original payload.
+  const hash = commissionPii().index('request', digest)!
   return sqlite.transaction(() => {
     const previous = manualRequest(sqlite, input.requestId)
     if (previous) {

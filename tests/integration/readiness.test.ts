@@ -56,6 +56,7 @@ describe('T34-F6 strict migration readiness', () => {
     expect(result).toEqual({
       ready: true,
       checks: {
+        commissionKeysReady: true,
         databaseOpen: true,
         migrationsCurrent: true,
         baselineRecords: true,

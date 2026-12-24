@@ -1,12 +1,15 @@
 import type Database from 'better-sqlite3'
 import type { ManualCommissionFields } from '../../../shared/schemas/manual-commission'
-import { findCommissionSubmission } from './commission-repository'
+import { commissionPii } from '../commission-pii'
+import { submissionColumns } from './commission-repository'
+import type { CommissionSubmissionSummary } from './commission-repository'
 
 export function matchingCommissions(sqlite: Database.Database, phone: string | null, qq: string | null, excludeId?: string) {
-  const ids = sqlite.prepare(`SELECT id FROM commission_submissions
-    WHERE (phone_number = ? OR qq = ?) AND id != ? ORDER BY id`)
-    .all(phone, qq, excludeId ?? '') as { id: string }[]
-  return ids.map(({ id }) => findCommissionSubmission(sqlite, id)!)
+  const pii = commissionPii()
+  return sqlite.prepare(`SELECT ${submissionColumns(sqlite)}, phone_index = @phone AS phoneMatch, qq_index = @qq AS qqMatch
+    FROM commission_submissions WHERE (phone_index = @phone OR qq_index = @qq) AND id != @excludeId ORDER BY id`)
+    .all({ phone: pii.index('phone', phone), qq: pii.index('qq', qq), excludeId: excludeId ?? '' }) as
+    (CommissionSubmissionSummary & { phoneMatch: number | null, qqMatch: number | null })[]
 }
 
 export function manualRequest(sqlite: Database.Database, id: string) {
@@ -27,11 +30,14 @@ export function writeManualCommission(sqlite: Database.Database, options: {
   const { fields: f, now, actorId, id } = options
   const values = {
     id, nickname: f.nickname, channel: f.channel, channel_label: f.channelLabel,
-    species: f.species, phone_number: f.phone?.number ?? null, qq: f.qq,
-    other_contact: f.otherContact, height_cm: f.heightCm,
-    weight_kg_tenths: f.weightKg === null ? null : Math.round(f.weightKg * 10),
+    species: f.species,
+    ...commissionPii().protect(id, {
+      phoneNumber: f.phone?.number ?? null, qq: f.qq, otherContact: f.otherContact,
+      heightCm: f.heightCm, weightKgTenths: f.weightKg === null ? null : Math.round(f.weightKg * 10),
+      internalNote: f.internalNote,
+    }),
     original_applied_on: f.originalAppliedOn, historical_handled_on: f.historicalHandledOn,
-    status: f.status, internal_note: f.internalNote,
+    status: f.status,
     offline_adult_confirmed: Number(f.offlineAdultConfirmed), offline_privacy_confirmed: Number(f.offlinePrivacyConfirmed),
     design_asset_id: options.assetId,
     handled_at: f.status === 'pending' ? null : now, handled_by: f.status === 'pending' ? null : actorId,

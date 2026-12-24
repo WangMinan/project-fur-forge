@@ -21,6 +21,7 @@ import type {
 } from '../../../shared/types/contracts'
 import type { MediaStorage } from '../media-storage'
 import type { RuntimeConfig } from '../runtime-config'
+import { commissionPii } from '../commission-pii'
 import { getRuntimeConfig } from '../runtime-config'
 import { getExactObjectStore } from '../exact-object-storage'
 import { smtpConfiguration } from '../smtp-config'
@@ -39,7 +40,7 @@ import {
 } from '../repository/commission-repository'
 import { safeLog } from '../safe-log'
 import type {
-  CommissionSubmissionRow,
+  CommissionSubmissionSummary,
   CommissionUploadRow,
 } from '../repository/commission-repository'
 import {
@@ -579,24 +580,20 @@ export function createCommissionSubmission(
         }
         assertNoPendingQq()
         const submissionId = options.id ?? randomUUID()
+        const fields = commissionPii().protect(submissionId, {
+          phoneNumber: input.phone?.number ?? null, qq: input.qq,
+          heightCm: input.heightCm, weightKgTenths: Math.round(input.weightKg * 10),
+          otherContact: null, internalNote: null,
+        })
         sqlite.prepare(`
           INSERT INTO commission_submissions (
-            id, receipt_code, nickname, species, phone_country_code, phone_number, qq,
-            height_cm, weight_kg_tenths, design_asset_id, status,
-            created_at, updated_at
-          ) VALUES (?, ?, ?, ?, '+86', ?, ?, ?, ?, ?, 'pending', ?, ?)
+            id, receipt_code, nickname, species, phone_cipher, phone_index, qq_cipher, qq_index,
+            height_cipher, weight_cipher, design_asset_id, status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
         `).run(
-          submissionId,
-          receiptCode,
-          input.nickname,
-          input.species,
-          input.phone?.number ?? null,
-          input.qq,
-          input.heightCm,
-          Math.round(input.weightKg * 10),
-          current.assetId,
-          now,
-          now,
+          submissionId, receiptCode, input.nickname, input.species,
+          fields.phone_cipher, fields.phone_index, fields.qq_cipher, fields.qq_index,
+          fields.height_cipher, fields.weight_cipher, current.assetId, now, now,
         )
         const consumed = sqlite.prepare(`
           UPDATE commission_upload_sessions
@@ -631,7 +628,7 @@ export function createCommissionSubmission(
   throw new ServiceError(500, 'INTERNAL_ERROR', 'Commission submission could not be created.')
 }
 
-export function commissionListItem(sqlite: Database.Database, row: CommissionSubmissionRow): CommissionSubmissionListItemDto {
+export function commissionListItem(sqlite: Database.Database, row: CommissionSubmissionSummary): CommissionSubmissionListItemDto {
   return commissionSubmissionListItemDtoSchema.parse({
     id: row.id,
     receiptCode: row.receiptCode,

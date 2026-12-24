@@ -1,3 +1,5 @@
+import { commissionPii } from '../../server/utils/commission-pii'
+import { websiteFields } from '../helpers/commission-fields'
 import { migrationsThrough, migrationsAfter } from '../helpers/migrations'
 import {
   mkdtempSync,
@@ -36,6 +38,14 @@ function seedSubmission(
       ) VALUES (?, 'commission_design_reference', 'READY', ?, ?, 128,
         'image/png', 640, 480, 'contain', ?, ?)
     `).run(id, `test/commission/${id}.png`, 'a'.repeat(64), createdAt, createdAt)
+    if (database.sqlite.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'commission_key_state'").get()) {
+      database.sqlite.prepare(`INSERT INTO commission_submissions (
+        id, receipt_code, nickname, phone_cipher, phone_index, qq_cipher, qq_index,
+        height_cipher, weight_cipher, design_asset_id, created_at, updated_at
+      ) VALUES (?, ?, '迁移后合成申请', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, `DD-${id.slice(0, 8).toUpperCase()}`, ...websiteFields(id, phone, '100001'), id, createdAt, createdAt)
+      return
+    }
     database.sqlite.prepare(`
       INSERT INTO commission_submissions (
         id, receipt_code, nickname, phone_country_code, phone_number, qq,
@@ -112,7 +122,7 @@ describe('R3-E commission user follow-up migration', () => {
     const first = '11111111-1111-4111-8111-111111111111'
     seedSubmission(file, first, '19900000000', 1)
     expect(() => seedSubmission(file, '22222222-2222-4222-8222-222222222222', '19900000001', 2))
-      .toThrow(/UNIQUE constraint failed: commission_submissions.qq/u)
+      .toThrow(/UNIQUE constraint failed: commission_submissions.qq_index/u)
     const { sqlite } = openDatabase(file)
     try {
       sqlite.exec(`INSERT INTO users (id, username, password_hash, password_changed_at, created_at, updated_at)
@@ -122,7 +132,7 @@ describe('R3-E commission user follow-up migration', () => {
       seedSubmission(file, '33333333-3333-4333-8333-333333333333', '19900000000', 4)
       sqlite.exec("UPDATE commission_submissions SET status = 'rejected', handled_at = 5, handled_by = 'reviewer' WHERE status = 'pending'")
       seedSubmission(file, '44444444-4444-4444-8444-444444444444', '19900000000', 6)
-      expect(sqlite.prepare("SELECT count(*) FROM commission_submissions WHERE qq = '100001'").pluck().get()).toBe(3)
+      expect(sqlite.prepare("SELECT count(*) FROM commission_submissions WHERE qq_index = ?").pluck().get(commissionPii().index('qq', '100001'))).toBe(3)
     }
     finally { sqlite.close() }
   })
