@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../shared/schemas/api'
 import {
   deleteWorkRequestSchema,
@@ -11,7 +12,7 @@ import { readAdminJsonBody } from '../../../../utils/route/request-body'
 import { asApiError } from '../../../../utils/service-error'
 import { deleteManagedWork } from '../../../../utils/service/work-management'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = deleteWorkRequestSchema.safeParse(await readAdminJsonBody(event))
   if (!id.success || !body.success) {

@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   commissionSubmissionListResponseSchema,
   commissionSubmissionStatusSchema,
@@ -6,7 +7,7 @@ import { createApiError } from '../../../../utils/api-error'
 import { getDatabase } from '../../../../utils/database'
 import { listCommissionSubmissions } from '../../../../utils/service/commission-management'
 
-export default defineEventHandler((event) => {
+export default defineAdminHandler((event) => {
   setResponseHeader(event, 'cache-control', 'no-store')
   const requestedStatus = getQuery(event).status ?? 'pending'
   const status = commissionSubmissionStatusSchema.optional().safeParse(

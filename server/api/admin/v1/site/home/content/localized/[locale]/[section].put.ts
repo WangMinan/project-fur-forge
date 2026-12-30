@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { adminSiteCopyResponseSchema, siteCopyLocaleSchema, siteCopySectionSchema, updateSiteCopyRequestSchema } from '../../../../../../../../../shared/schemas/site-copy'
 import { saveSiteCopy } from '../../../../../../../../utils/service/site-copy'
 import { getDatabase } from '../../../../../../../../utils/database'
@@ -6,7 +7,7 @@ import { readAdminJsonBody } from '../../../../../../../../utils/route/request-b
 import { adminSessionFor } from '../../../../../../../../utils/route/auth-session'
 import { asSafeApiError } from '../../../../../../../../utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const locale = siteCopyLocaleSchema.safeParse(getRouterParam(event, 'locale'))
   const section = siteCopySectionSchema.safeParse(getRouterParam(event, 'section'))
   const body = updateSiteCopyRequestSchema.safeParse(await readAdminJsonBody(event))

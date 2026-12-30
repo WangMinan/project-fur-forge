@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import { createApiError } from '../../../../../utils/api-error'
 import { getDatabase } from '../../../../../utils/database'
@@ -7,7 +8,7 @@ import { parseAdminMediaPreviewQuery } from '../../../../../utils/route/admin-me
 import { processingSource, readyAssetSource } from '../../../../../utils/recipe/media-source'
 
 /** Authenticated, private-only commission design reference preview. */
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   if (!id.success) {
     throw createApiError(400, 'VALIDATION_ERROR', 'Request is invalid.')

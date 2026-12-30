@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../../shared/schemas/api'
 import { createApiError } from '../../../../../../utils/api-error'
 import { getDatabase } from '../../../../../../utils/database'
@@ -16,7 +17,7 @@ import { parseAdminMediaPreviewQuery } from '../../../../../../utils/route/admin
  * `?w=320|640|1280` 请求服务端缩放后的预览；`?original=1` 才读取永久原图。
  * 两种模式显式互斥，避免宽度拼错或缩略失败时意外回传多 MB 原图。
  */
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   if (!id.success) {
     throw createApiError(400, 'VALIDATION_ERROR', 'Request is invalid.')

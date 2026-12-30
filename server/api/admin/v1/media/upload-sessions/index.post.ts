@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   createUploadSessionRequestSchema,
   createUploadSessionResponseSchema,
@@ -11,7 +12,7 @@ import { getRuntimeConfig } from '../../../../../utils/runtime-config'
 import { asApiError } from '../../../../../utils/service-error'
 import { createUploadSession } from '../../../../../utils/service/upload-session'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const parsed = createUploadSessionRequestSchema.safeParse(
     await readAdminJsonBody(event),
   )

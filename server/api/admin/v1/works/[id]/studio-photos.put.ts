@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import {
   managedWorkResponseSchema,
@@ -9,7 +10,7 @@ import { readAdminJsonBody } from '../../../../../utils/route/request-body'
 import { asApiError } from '../../../../../utils/service-error'
 import { replaceManagedStudioPhotos } from '../../../../../utils/service/work-management'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = replaceStudioPhotosRequestSchema.safeParse(
     await readAdminJsonBody(event),

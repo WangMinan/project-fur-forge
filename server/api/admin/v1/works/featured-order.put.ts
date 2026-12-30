@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   featuredWorkOrderRequestSchema,
   featuredWorkOrderResponseSchema,
@@ -8,7 +9,7 @@ import { readAdminJsonBody } from '../../../../utils/route/request-body'
 import { asApiError } from '../../../../utils/service-error'
 import { saveFeaturedManagedWorkOrder } from '../../../../utils/service/work-management'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const body = featuredWorkOrderRequestSchema.safeParse(
     await readAdminJsonBody(event),
   )

@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import {
   commissionDeletionRequestSchema,
@@ -14,7 +15,7 @@ import {
 } from '../../../../../utils/service/commission-retention'
 import { asApiError } from '../../../../../utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   setResponseHeader(event, 'cache-control', 'no-store')
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = commissionDeletionRequestSchema.safeParse(

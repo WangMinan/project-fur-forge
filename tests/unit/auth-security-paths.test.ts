@@ -9,9 +9,8 @@ afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals() })
 
 it.each(['', '/', '//'])('protects equivalent security paths ending in %j', async (suffix) => {
   vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
-  vi.stubGlobal('getRequestURL', (event: { path: string }) => new URL(event.path, 'https://test.invalid'))
   const { default: middleware } = await import('../../server/middleware/02.auth-security')
-  const event = (path: string) => ({ path: path + suffix, method: 'POST', context: {} }) as Parameters<typeof middleware>[0]
+  const event = (path: string) => ({ node: { req: {} }, path: path + suffix, method: 'POST', context: {} }) as Parameters<typeof middleware>[0]
   await middleware(event('/api/auth/login'))
   expect(guards.origin).toHaveBeenCalledOnce()
   expect(guards.limit).toHaveBeenCalledWith(expect.anything(), 'login')

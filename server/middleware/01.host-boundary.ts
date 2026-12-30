@@ -1,3 +1,4 @@
+import { securityPath } from '../utils/route/security-path'
 import { decideHostAccess } from '../utils/route/host-policy'
 import { createApiError } from '../utils/api-error'
 import {
@@ -7,7 +8,10 @@ import {
 import { getRuntimeConfig } from '../utils/runtime-config'
 
 export default defineEventHandler((event) => {
-  const pathname = getRequestURL(event).pathname
+  const pathname = securityPath(event)
+  if (pathname === null) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid request path' })
+  }
   event.context.isAdminSite = getRequestHost(event).toLowerCase()
     === new URL(getRuntimeConfig().adminBaseUrl).host.toLowerCase()
 

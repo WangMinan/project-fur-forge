@@ -22,6 +22,7 @@ export function defineSiteContentSectionHandler<T>(options: {
     | Record<string, string | null>
 }) {
   return async (event: H3Event) => {
+    const actorUserId = adminSessionFor(event).user.id
     const body = options.requestSchema.safeParse(
       await readAdminJsonBody(event),
     )
@@ -35,7 +36,7 @@ export function defineSiteContentSectionHandler<T>(options: {
           options.section,
           body.data.expectedVersion,
           await options.toValues(body.data.payload),
-          adminSessionFor(event).user.id,
+          actorUserId,
         ),
       })
     }

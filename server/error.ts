@@ -1,3 +1,4 @@
+import { securityPath } from './utils/route/security-path'
 import { randomUUID } from 'node:crypto'
 import { apiErrorSchema } from '../shared/schemas/api'
 import { acceptedLanguageHeader } from '../shared/utils/accepted-language'
@@ -39,13 +40,14 @@ function requestIdFor(event: Parameters<Parameters<
 async function renderNuxtErrorPage(
   event: Parameters<Parameters<typeof defineNitroErrorHandler>[0]>[1],
   statusCode: number,
+  pathname: string,
   requestId: string,
 ) {
   const statusMessage = statusCode === 404
     ? 'Page Not Found'
     : 'Internal Server Error'
   const query = new URLSearchParams({
-    url: getRequestURL(event).pathname,
+    url: pathname,
     status: String(statusCode),
     statusCode: String(statusCode),
     statusMessage,
@@ -71,7 +73,7 @@ async function renderNuxtErrorPage(
   const headers = new Headers(response.headers)
   headers.set('cache-control', 'no-cache')
   headers.set('x-request-id', requestId)
-  if (isPrivateResponsePath(getRequestURL(event).pathname)) {
+  if (isPrivateResponsePath(pathname)) {
     for (const [name, value] of Object.entries(PRIVATE_RESPONSE_HEADERS)) {
       headers.set(name, value)
     }
@@ -138,7 +140,7 @@ export default defineNitroErrorHandler(async (
   { defaultHandler },
 ) => {
   const fallback = await defaultHandler(error, event, { silent: true })
-  const pathname = getRequestURL(event).pathname
+  const pathname = securityPath(event)
   const requestId = requestIdFor(event)
   const data = error.data && typeof error.data === 'object'
     ? error.data as Record<string, unknown>
@@ -171,7 +173,7 @@ export default defineNitroErrorHandler(async (
     safeLog('error', 'Server request failed.', {
       requestId,
       method: event.method,
-      path: pathname,
+      path: pathname ?? '[invalid]',
       statusCode: fallback.status,
       errorCode: code,
       errorClassification: parsedCode?.success
@@ -180,12 +182,12 @@ export default defineNitroErrorHandler(async (
     })
   }
 
-  if (pathname !== '/__nuxt_error' && !isApiPath(pathname) && supportsHtmlErrorPage(event)) {
-    return renderNuxtErrorPage(event, fallback.status, requestId)
+  if (pathname !== null && pathname !== '/__nuxt_error' && !isApiPath(pathname) && supportsHtmlErrorPage(event)) {
+    return renderNuxtErrorPage(event, fallback.status, pathname, requestId)
   }
 
   setResponseHeaders(event, fallback.headers)
-  if (isPrivateResponsePath(pathname)) {
+  if (pathname === null || isPrivateResponsePath(pathname)) {
     setResponseHeaders(event, PRIVATE_RESPONSE_HEADERS)
   }
   setResponseHeader(event, 'content-type', 'application/json; charset=utf-8')

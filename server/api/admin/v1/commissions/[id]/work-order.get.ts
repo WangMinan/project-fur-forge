@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import { createApiError } from '../../../../../utils/api-error'
 import { getDatabase } from '../../../../../utils/database'
@@ -9,7 +10,7 @@ import { asSafeApiError } from '../../../../../utils/service-error'
  * 已接受申请的制作单 PDF（两页 A4 横版）。仅当前管理会话可读，响应禁止缓存：
  * 文件含单主 PII，不进共享缓存也不留代理副本。
  */
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   if (!id.success) {
     throw createApiError(400, 'VALIDATION_ERROR', 'Request is invalid.')

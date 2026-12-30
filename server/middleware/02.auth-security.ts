@@ -1,3 +1,4 @@
+import { securityPath } from '../utils/route/security-path'
 import {
   assertAdminOrigin,
   assertCsrfToken,
@@ -12,7 +13,10 @@ function isAtOrBelow(pathname: string, prefix: string) {
 
 export default defineEventHandler(async (event) => {
   // H3 accepts trailing slashes; security checks must cover the same routes.
-  const pathname = getRequestURL(event).pathname.replace(/\/+$/u, '') || '/'
+  const pathname = securityPath(event)
+  if (pathname === null) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid request path' })
+  }
 
   if (
     event.method === 'POST'
@@ -51,7 +55,6 @@ export default defineEventHandler(async (event) => {
       assertRequestRateLimit(event, 'adminProbe')
       throw error
     }
-    event.context.adminSession = session
 
     if (!['GET', 'HEAD'].includes(event.method)) {
       assertAdminOrigin(event)
@@ -63,5 +66,6 @@ export default defineEventHandler(async (event) => {
         })
       }
     }
+    event.context.adminSession = session
   }
 })
