@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clientNetworkDigest,
   isTrustedProxy,
   parseIpAddress,
   parseTrustedProxyCidrs,
@@ -108,6 +109,21 @@ describe('trusted proxy resolution', () => {
 })
 
 describe('per-subject rate limiting', () => {
+  it('groups IPv6 by /64 and normalizes mapped IPv4 before hashing', () => {
+    expect(clientNetworkDigest('2001:db8::1')).toBe(clientNetworkDigest('2001:0db8:0:0:1::2'))
+    expect(clientNetworkDigest('2001:db8::1')).not.toBe(clientNetworkDigest('2001:db8:0:1::1'))
+    expect(clientNetworkDigest('192.0.2.1')).toBe(clientNetworkDigest('::ffff:c000:201'))
+    expect(clientNetworkDigest('192.0.2.1')).not.toBe(clientNetworkDigest('192.0.2.2'))
+  })
+
+  it('bounds live windows by replacing only the oldest at capacity', () => {
+    const limit = createSubjectLimiter(1, 60_000)
+    for (let i = 0; i <= 4096; i++) expect(limit(String(i), 0)).toBe(0)
+    expect(limit('1', 1)).toBeGreaterThan(0)
+    expect(limit('0', 1)).toBe(0)
+    expect(limit('4096', 1)).toBeGreaterThan(0)
+  })
+
   it('isolates one subject from another', () => {
     const limit = createSubjectLimiter(2, 60_000)
     const now = 1_000

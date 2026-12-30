@@ -1,3 +1,4 @@
+import { asApiError } from '~~/server/utils/service-error'
 import {
   loginRequestSchema,
   loginResponseSchema,
@@ -7,7 +8,7 @@ import { authenticateAdmin } from '../../utils/service/auth'
 import { startAdminSession } from '../../utils/route/auth-session'
 import { getDatabase } from '../../utils/database'
 import { readAdminJsonBody } from '../../utils/route/request-body'
-import { assertRequestRateLimit } from '../../utils/route/request-rate-limit'
+import { assertRequestRateLimit, trustedClientDigest } from '../../utils/route/request-rate-limit'
 
 export default defineEventHandler(async (event) => {
   const parsed = loginRequestSchema.safeParse(await readAdminJsonBody(event))
@@ -27,8 +28,8 @@ export default defineEventHandler(async (event) => {
 
   const user = await authenticateAdmin(
     getDatabase().sqlite,
-    parsed.data,
-  )
+    { ...parsed.data, sourceDigest: trustedClientDigest(event) },
+  ).catch(asApiError)
   if (!user) {
     throw createApiError(
       401,

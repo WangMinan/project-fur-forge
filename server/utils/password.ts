@@ -8,6 +8,7 @@ import type {
   ScryptOptions,
 } from 'node:crypto'
 import { promisify } from 'node:util'
+import { ServiceError } from './service-error'
 
 const SCRYPT_COST = 131_072
 const SCRYPT_BLOCK_SIZE = 8
@@ -30,13 +31,25 @@ export function validateNewPassword(password: string) {
   }
 }
 
+const MAX_CONCURRENT_DERIVATIONS = 2
+let activeDerivations = 0
+
 async function derive(password: string, salt: Buffer) {
-  return scrypt(password, salt, SCRYPT_KEY_LENGTH, {
-    N: SCRYPT_COST,
-    r: SCRYPT_BLOCK_SIZE,
-    p: SCRYPT_PARALLELIZATION,
-    maxmem: SCRYPT_MAX_MEMORY,
-  }) as Promise<Buffer>
+  if (activeDerivations >= MAX_CONCURRENT_DERIVATIONS) {
+    throw new ServiceError(429, 'RATE_LIMITED', 'Too many requests. Try again later.')
+  }
+  activeDerivations++
+  try {
+    return await scrypt(password, salt, SCRYPT_KEY_LENGTH, {
+      N: SCRYPT_COST,
+      r: SCRYPT_BLOCK_SIZE,
+      p: SCRYPT_PARALLELIZATION,
+      maxmem: SCRYPT_MAX_MEMORY,
+    })
+  }
+  finally {
+    activeDerivations--
+  }
 }
 
 export async function hashAdminPassword(password: string) {

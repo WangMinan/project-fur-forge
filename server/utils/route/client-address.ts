@@ -113,14 +113,12 @@ export function parseIpAddress(value: string) {
   if (trimmed === '') {
     return null
   }
-  // IPv4-mapped IPv6（::ffff:1.2.3.4）按 IPv4 比较。
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/iu.exec(trimmed)
-  if (mapped) {
-    const value4 = ipv4ToHex(mapped[1]!)
-    return value4 === null ? null : { value: value4, version: 4 as const }
-  }
   if (trimmed.includes(':')) {
     const value6 = ipv6ToHex(trimmed)
+    // Normalize both dotted and hexadecimal IPv4-mapped IPv6 addresses.
+    if (value6?.startsWith('00000000000000000000ffff')) {
+      return { value: value6.slice(24), version: 4 as const }
+    }
     return value6 === null || value6.length !== IPV6_HEX_LENGTH
       ? null
       : { value: value6, version: 6 as const }
@@ -222,4 +220,11 @@ export function resolveTrustedClientAddress(
 /** 限流分桶与日志只使用摘要，不出现完整地址或用户名。 */
 export function subjectDigest(value: string) {
   return createHash('sha256').update(value).digest('hex').slice(0, 16)
+}
+
+// Proxy trust still compares full addresses. Only the resolved client is grouped.
+export function clientNetworkDigest(address: string) {
+  const parsed = parseIpAddress(address)
+  if (!parsed) return subjectDigest('unknown')
+  return subjectDigest(parsed.version === 6 ? 'v6:' + parsed.value.slice(0, 16) : 'v4:' + parsed.value)
 }

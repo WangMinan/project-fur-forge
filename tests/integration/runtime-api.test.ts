@@ -392,6 +392,19 @@ describe('runtime request boundaries', () => {
     )
   })
 
+  it('rejects ambiguous protected paths on both hosts without caching the error', async () => {
+    for (const base of [publicBaseUrl, adminBaseUrl]) {
+      for (const path of ['/api/%61dmin/v1/works', '/%61pi/auth/login', '/preview/%2F', '/admin/%2e%2e%2fpreview']) {
+        const response = await fetch(base + path)
+        expect(response.status, path).toBe(400)
+        expectPrivateResponseHeaders(response)
+      }
+    }
+    const response = await fetch(adminBaseUrl + '/api/admin/v1/works?q=%2F')
+    expect(response.status).toBe(401)
+    expectPrivateResponseHeaders(response)
+  })
+
   it('redirects the admin root and rejects unknown hosts', async () => {
     const redirectResponse = await fetch(adminBaseUrl, {
       redirect: 'manual',
@@ -499,13 +512,10 @@ describe('authentication API', () => {
     expectPrivateResponseHeaders(unknownUser.response)
     expect(wrongPassword.body).toEqual(unknownUser.body)
 
-    const database = openDatabase(databaseFile)
-    try {
-      // The service suite checks failure counts/expiry; this case checks HTTP error equivalence.
-      database.sqlite.prepare('UPDATE users SET locked_until = ? WHERE username = ?')
-        .run(Date.now() + 30 * 60_000, 'admin')
+    for (let i = 0; i < 3; i++) {
+      const failed = await login('admin', 'wrong admin password')
+      expect(failed.response.status).toBe(401)
     }
-    finally { database.sqlite.close() }
     const locked = await login()
     expect(locked.response.status).toBe(401)
     expectPrivateResponseHeaders(locked.response)
