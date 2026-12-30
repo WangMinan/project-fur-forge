@@ -3,7 +3,7 @@
 # T34-F6 · 标准 Node 24 多阶段构建。
 #
 # 约束：
-# - 使用完整 Node 24 Debian/glibc 运行环境，兼容 better-sqlite3 与 ffmpeg-static；
+# - 使用完整 Node 24 Debian/glibc 运行环境，兼容 better-sqlite3 与 内嵌 FFmpeg；
 # - 依赖闭包由 pnpm 管理，不手工复制 ali-oss 或任何单包依赖树；
 # - pnpm 11 默认阻止未批准的依赖构建脚本，因此依赖阶段必须复制版本控制内的
 #   pnpm-workspace.yaml，严格执行仓库已审查的 allowBuilds/strictDepBuilds 策略；
@@ -54,7 +54,6 @@ RUN pnpm exec esbuild scripts/container-ops.ts \
       --format=esm \
       --outfile=/app/ops-dist/ops.mjs \
       --external:better-sqlite3 \
-      --external:ffmpeg-static \
       --external:ali-oss \
       --external:drizzle-orm \
       --banner:js="import{createRequire as __nodeRequire}from'node:module';const require=__nodeRequire(import.meta.url);" \
@@ -96,7 +95,7 @@ COPY --from=build --chown=node:node /app/package.json ./package.json
 RUN node --input-type=module -e "\
   import { accessSync, constants } from 'node:fs'; \
   import Database from 'better-sqlite3'; \
-  import ffmpegPath from 'ffmpeg-static'; \
+  import { embeddedFfmpegPath } from './ops/embedded-ffmpeg.mjs'; \
   await import('ali-oss'); \
   import { \$OpenApiUtil } from '@alicloud/openapi-core'; \
   import { EsaClient, DescribePurgeTasksRequest, PurgeCachesRequest, PurgeCachesRequestContent } from './ops/esa-sdk.mjs'; \
@@ -108,8 +107,10 @@ RUN node --input-type=module -e "\
   const db = new Database(':memory:'); \
   db.prepare('select 1').get(); \
   db.close(); \
-  if (!ffmpegPath) throw new Error('ffmpeg-static path is unavailable'); \
+  const ffmpegPath = embeddedFfmpegPath(); \
   accessSync(ffmpegPath, constants.X_OK); \
+  const { execFileSync } = await import('node:child_process'); \
+  if (!execFileSync(ffmpegPath, ['-version'], {env:{},encoding:'utf8'}).startsWith('ffmpeg version 8.1.3')) throw new Error('Unexpected FFmpeg version'); \
   console.log('runtime dependencies verified');"
 
 USER node

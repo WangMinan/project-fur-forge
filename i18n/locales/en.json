@@ -123,10 +123,10 @@
     "npmNotices": "Production dependency notices",
     "licenseStatistics": "View license statistics",
     "downloadNotices": "Download full TXT notices",
-    "gplFull": "GNU General Public License v3 — full text",
+    "gplFull": "GNU LGPL v3 and GPL v3 — full text",
     "pendingNotice": "Not yet recorded",
     "licenseIntro": "This site uses open source software and licensed third-party fonts and tools. Copyright and licenses belong to their respective authors.",
-    "ffmpegNotice": "This site uses FFmpeg 7.0.2-static for image processing, licensed under GNU GPL v3 or later and distributed with our published Linux container images. The website does not offer a separate FFmpeg download.",
+    "ffmpegNotice": "This site uses FFmpeg 8.1.3 for image processing, licensed under GNU LGPL v3 or later and distributed with our published Linux container images. The website does not offer a separate FFmpeg download.",
     "clear": "Clear",
     "enterName": "Enter character name"
   },
@@ -177,7 +177,7 @@
   "licenses": {
     "meta": "{assets} licensed assets · {packages} dependencies",
     "records": "{count} records",
-    "ffmpegSource": "The unmodified binary is provided by {name}{'@'}{version}. FFmpeg and the 7.0.2 source are available in the ",
+    "ffmpegSource": "The unmodified binary is provided by {name}{'@'}{version}. FFmpeg and the 8.1.3 source are available in the ",
     "repository": "official repository",
     "ffmpegUpdate": ". The full license is included below. This notice will be updated if the version or distribution changes.",
     "snapshot": "The production installation snapshot contains {packages} package/version records with {licenses} license expressions. Optional platform packages reflect the generation environment, not the target Linux runtime."

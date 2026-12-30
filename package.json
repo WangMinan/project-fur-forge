@@ -43,7 +43,7 @@
     "media:retire-legacy-public": "tsx scripts/retire-legacy-public-media.ts",
     "r3-a:cleanup": "tsx scripts/r3-stage-a-cleanup-cli.ts",
     "r3-a:prune-backups": "tsx scripts/r3-stage-a-prune-backups-cli.ts",
-    "ops:build": "esbuild scripts/container-ops.ts --bundle --platform=node --target=node24 --format=esm --outfile=.output/ops/ops.mjs --external:better-sqlite3 --external:ffmpeg-static --external:ali-oss --external:drizzle-orm"
+    "ops:build": "esbuild scripts/container-ops.ts --bundle --platform=node --target=node24 --format=esm --outfile=.output/ops/ops.mjs --external:better-sqlite3 --external:ali-oss --external:drizzle-orm --banner:js=\"import{createRequire as __nodeRequire}from'node:module';const require=__nodeRequire(import.meta.url);\""
   },
   "dependencies": {
     "@alicloud/esa20240910": "3.17.1",
@@ -51,11 +51,11 @@
     "@formkit/auto-animate": "^0.11.0",
     "@nuxtjs/i18n": "10.8.0",
     "@pdf-lib/fontkit": "^1.1.1",
+    "@seydx/node-av-ffmpeg-lgpl": "7.1.0",
     "ali-oss": "6.23.0",
     "better-sqlite3": "13.2.0",
     "cropperjs": "2.3.1",
     "drizzle-orm": "^0.45.2",
-    "ffmpeg-static": "5.3.0",
     "h3": "1.15.11",
     "jsqr": "1.4.0",
     "motion-v": "^2.14.1",

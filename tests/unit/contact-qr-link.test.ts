@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { decodeQrRgba, QR_DECODE_SIZE } from '../../scripts/embedded-ffmpeg.mjs'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -29,6 +31,13 @@ afterEach(() => {
 })
 
 describe('contact QR link derivation', () => {
+  it('decodes one bounded RGBA frame and rejects unsupported inputs', async () => {
+    const image = readFileSync('public/apple-touch-icon.png')
+    const pixels = await decodeQrRgba(image)
+    expect(pixels.length).toBe(4 * QR_DECODE_SIZE ** 2)
+    await expect(decodeQrRgba(Buffer.from('not an image'))).rejects.toThrow()
+  })
+
   it('accepts only exact HTTPS qm.qq.com short links', () => {
     expect(normalizeContactQrLink(' https://qm.qq.com/q/Abc123 '))
       .toBe('https://qm.qq.com/q/Abc123')

@@ -1,6 +1,6 @@
 {
   "generatorScope": "installed-production-snapshot",
-  "packageCount": 718,
+  "packageCount": 708,
   "licenseCounts": [
     {
       "license": "(BSD-3-Clause OR GPL-2.0)",
@@ -28,15 +28,11 @@
     },
     {
       "license": "Apache-2.0",
-      "count": 25
+      "count": 24
     },
     {
       "license": "BlueOak-1.0.0",
       "count": 10
-    },
-    {
-      "license": "BSD",
-      "count": 1
     },
     {
       "license": "BSD-2-Clause",
@@ -55,16 +51,16 @@
       "count": 1
     },
     {
-      "license": "GPL-3.0-or-later",
-      "count": 1
-    },
-    {
       "license": "ISC",
       "count": 40
     },
     {
+      "license": "LGPL-3.0-or-later",
+      "count": 2
+    },
+    {
       "license": "MIT",
-      "count": 610
+      "count": 601
     },
     {
       "license": "MIT OR Apache-2.0",
@@ -88,9 +84,9 @@
     }
   ],
   "ffmpegPackage": {
-    "name": "ffmpeg-static",
-    "version": "5.3.0",
-    "license": "GPL-3.0-or-later"
+    "name": "@seydx/node-av-ffmpeg-lgpl",
+    "version": "7.1.0",
+    "license": "LGPL-3.0-or-later"
   },
   "assets": [
     {

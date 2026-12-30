@@ -123,10 +123,10 @@
     "npmNotices": "npm 生产依赖声明",
     "licenseStatistics": "查看许可证表达统计",
     "downloadNotices": "下载完整 TXT 声明",
-    "gplFull": "GNU General Public License v3 标准全文",
+    "gplFull": "GNU LGPL v3 和 GPL v3 标准全文",
     "pendingNotice": "待登记",
     "licenseIntro": "本站使用开源软件和经授权的第三方字体、工具。开源项目的版权与许可证归各自作者所有。",
-    "ffmpegNotice": "本站使用 FFmpeg 7.0.2-static 处理图片。该软件以 GNU GPL v3 或更高版本授权，并随本站公开发布的 Linux 容器镜像分发；网页不提供单独的 FFmpeg 下载。",
+    "ffmpegNotice": "本站使用 FFmpeg 8.1.3 处理图片。该软件以 GNU LGPL v3 或更高版本授权，并随本站公开发布的 Linux 容器镜像分发；网页不提供单独的 FFmpeg 下载。",
     "clear": "清除",
     "enterName": "输入设定名称"
   },
@@ -177,7 +177,7 @@
   "licenses": {
     "meta": "{assets} 项授权资产 · {packages} 条依赖记录",
     "records": "{count} 条",
-    "ffmpegSource": "当前二进制由 {name}{'@'}{version} 提供，本站未对其进行修改。FFmpeg 项目与 7.0.2 源码可在",
+    "ffmpegSource": "当前二进制由 {name}{'@'}{version} 提供，本站未对其进行修改。FFmpeg 项目与 8.1.3 源码可在",
     "repository": "官方仓库",
     "ffmpegUpdate": "查看，许可证全文见下方；使用版本或分发方式变化后，本页会同步更新。",
     "snapshot": "当前生成环境的 production 安装快照包含 {packages} 条包/版本记录，共 {licenses} 种许可证表达。平台可选包反映生成环境，不代表目标 Linux runtime closure。"
