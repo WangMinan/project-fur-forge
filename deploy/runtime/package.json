@@ -1,0 +1,13 @@
+{
+  "name": "fur-forge-runtime",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@alicloud/esa20240910": "catalog:",
+    "@alicloud/openapi-core": "catalog:",
+    "@seydx/node-av-ffmpeg-lgpl": "catalog:",
+    "ali-oss": "catalog:",
+    "better-sqlite3": "catalog:",
+    "drizzle-orm": "catalog:"
+  }
+}

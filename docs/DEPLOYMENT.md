@@ -552,6 +552,8 @@ curl --fail --silent --show-error \
 
 ### 委托图片上传与回收
 
+镜像同时复制 Nitro 构建产物和 [运行时工作区](../deploy/runtime/package.json) 的生产依赖。工作区通过 pnpm catalog 与应用共用版本，按同一锁文件离线打包。Nuxt、Vite 等工具只参与构建。根项目的开源声明仍覆盖构建到页面中的依赖，不能用该清单推断镜像中的实际文件。新增动态加载或运维脚本外部依赖时，应同步更新运行时工作区并验证镜像。
+
 部署时确保应用根目录包含生产依赖及当前平台的 `@seydx/node-av-ffmpeg-lgpl` 二进制。构建期校验 Linux FFmpeg 8.1.3。二维码、制作单和图片处理共用管道解码器，不向子进程传递应用密钥。
 
 浏览器继续使用条件 PUT，OSS V4 签名包含由浏览器自动发送的精确 `Content-Length`。前端不手动设置此头，维持[现有 CORS 来源与请求头](../agent_docs/需求1-兽装工作室主页/requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)。发布前在获得授权的隔离测试桶验证正常上传、长度不符时未落对象、预检、摘要校验与禁止覆盖。旧签名在到期前仍按原规则生效。

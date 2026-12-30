@@ -23,6 +23,7 @@ RUN corepack enable \
 FROM base AS deps
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY deploy/runtime/package.json ./deploy/runtime/
 
 # 只预取依赖，构建阶段再按 allowBuilds 运行安装脚本。
 # 复制 pnpm-workspace.yaml 是必要条件：其中的 allowBuilds/strictDepBuilds
@@ -64,9 +65,8 @@ RUN pnpm exec esbuild scripts/container-ops.ts \
           scripts/embedded-ffmpeg.mjs \
           /app/ops-dist/
 
-# pnpm deploy 面向 workspace package，必须显式选择根项目。输出目录不能与仓库
-# 自身的 deploy/nginx 配置目录重叠，因此使用独立的 runtime-deploy。
-RUN pnpm --filter=project-fur-paws --prod deploy --legacy /app/runtime-deploy
+# Nitro 自带服务端依赖。这里只安装运行时动态加载和运维脚本需要的包。
+RUN pnpm --filter=fur-forge-runtime --prod deploy --offline --store-dir=/pnpm/store /app/runtime-deploy
 
 # ---------- runtime：非 root，只包含运行和运维所需内容 ----------
 FROM node:24.24.0-bookworm-slim AS runtime
@@ -89,11 +89,17 @@ COPY --from=build --chown=node:node /app/runtime-deploy/node_modules ./node_modu
 COPY --from=build --chown=node:node /app/ops-dist ./ops
 COPY --from=build --chown=node:node /app/shared/utils/privacy-policy-readiness.mjs ./shared/utils/privacy-policy-readiness.mjs
 COPY --from=build --chown=node:node /app/server/database/migrations ./server/database/migrations
-COPY --from=build --chown=node:node /app/package.json ./package.json
+COPY --from=build --chown=node:node /app/runtime-deploy/package.json ./package.json
 
 # 构建期验证：实际创建 SQLite 内存库、加载 OSS/ESA SDK，并确认 FFmpeg 可执行。
 RUN node --input-type=module -e "\
-  import { accessSync, constants } from 'node:fs'; \
+  import { accessSync, constants, readdirSync } from 'node:fs'; \
+  const buildOnly = ['nuxt', 'nitropack', 'vite', 'listhen', 'node-forge', 'minimatch', 'tar', 'postcss-selector-parser']; \
+  for (const root of ['node_modules', '.output/server/node_modules']) { \
+    for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) { \
+      if (entry.parentPath.endsWith('node_modules') && buildOnly.includes(entry.name)) throw new Error('Unexpected build dependency: ' + entry.name); \
+    } \
+  } \
   import Database from 'better-sqlite3'; \
   import { embeddedFfmpegPath } from './ops/embedded-ffmpeg.mjs'; \
   await import('ali-oss'); \

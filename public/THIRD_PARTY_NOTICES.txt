@@ -521,7 +521,7 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/ioredis/commands
 
-@isaacs/nonrecursive-glob-match@1.1.9
+@isaacs/nonrecursive-glob-match@1.1.14
 License: BlueOak-1.0.0
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
@@ -1387,7 +1387,7 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/lancedikson/bowser
 
-brace-expansion@5.1.0
+brace-expansion@5.1.6
 License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
@@ -2743,7 +2743,7 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/sindresorhus/mimic-fn#readme
 
-minimatch@11.0.19
+minimatch@11.0.30
 License: BlueOak-1.0.0
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
@@ -2869,7 +2869,7 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/unjs/node-fetch-native#readme
 
-node-forge@1.4.4
+node-forge@1.6.0
 License: (BSD-3-Clause OR GPL-2.0)
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
@@ -3739,7 +3739,7 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/sindresorhus/tagged-tag#readme
 
-tar@8.1.10
+tar@8.2.3
 License: BlueOak-1.0.0
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
