@@ -148,6 +148,7 @@ export async function createCommissionUpload(
   let upload: ConditionalPutDto
   try {
     upload = await storage.signConditionalPut({
+      byteSize: expected.byteSize,
       contentMd5: expected.contentMd5,
       contentType: expected.contentType,
       expiresAt,

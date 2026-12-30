@@ -246,6 +246,7 @@ export async function createUploadSession(
 
   try {
     upload = await storage.signConditionalPut({
+      byteSize: input.expected.byteSize,
       contentMd5: input.expected.contentMd5,
       contentType: input.expected.contentType,
       expiresAt,

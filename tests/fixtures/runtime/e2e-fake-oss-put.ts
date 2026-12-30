@@ -70,6 +70,11 @@ export default defineEventHandler(async (event) => {
 
   const content = await readRawBody(event, false)
   const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content ?? '')
+  const signed = fake.signedPuts.find(put => put.objectKey === objectKey)
+  if (!signed || bytes.length !== signed.byteSize) {
+    setResponseStatus(event, 403)
+    return { error: 'SignatureDoesNotMatch' }
+  }
   const contentMd5 = getHeader(event, 'content-md5') ?? null
   if (contentMd5) {
     const actual = createHash('md5').update(bytes).digest('base64')
