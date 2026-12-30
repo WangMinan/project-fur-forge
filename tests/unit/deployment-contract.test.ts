@@ -114,7 +114,10 @@ describe('T52-E6 production deployment contract', () => {
       expect(app.dependencies[name]).toBe(version)
     }
     expect(dockerfile).toContain('COPY deploy/runtime/package.json ./deploy/runtime/')
-    expect(dockerfile).toContain('pnpm --filter=' + runtime.name + ' --prod deploy --offline')
+    const install = dockerfile.slice(dockerfile.indexOf('RUN pnpm install'), dockerfile.indexOf('RUN pnpm build'))
+    expect(install).toContain('--frozen-lockfile')
+    expect(install).toContain('--prefer-offline')
+    expect(dockerfile).toContain('pnpm --filter=' + runtime.name + ' --prod deploy --prefer-offline')
     expect(dockerfile).not.toContain('deploy --legacy')
   })
 
@@ -203,6 +206,8 @@ describe('T52-E6 production deployment contract', () => {
     const releaseTests = source('scripts/run-release-tests.mjs')
     const preflight = source('scripts/oss-preflight.mjs')
     const dependabot = source('.github/dependabot.yml')
+    expect(quality).toContain('Generate ephemeral commission keys for deployment smoke\n        id: smoke_keys')
+    expect(quality).toContain("Clean deployment smoke resources\n        if: always() && steps.smoke_keys.outcome == 'success'")
     expect(release).toContain('workflow_dispatch:')
     expect(release).toContain('PUBLISH_GATE_E_IMAGE')
     expect(release).toContain('if [[ "${GITHUB_REF}" != "refs/heads/main" ]]')

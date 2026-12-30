@@ -30,17 +30,17 @@ COPY deploy/runtime/package.json ./deploy/runtime/
 # 决定哪些依赖安装脚本可执行；遗漏它会在 CI 中触发 ERR_PNPM_IGNORED_BUILDS。
 RUN pnpm fetch --ignore-scripts --frozen-lockfile --store-dir=/pnpm/store
 
-# ---------- build：离线安装、执行允许的构建脚本并生成生产产物 ----------
+# ---------- build：优先使用缓存安装、执行允许的构建脚本并生成生产产物 ----------
 FROM base AS build
 
-# pnpm 离线校验供应链策略还需要 fetch 获取的注册表元数据。仅复制到构建阶段。
+# fetch 不保证涵盖 pnpm 复核供应链策略所需的全部元数据。允许按需补取，保留锁文件和策略校验。
 COPY --from=deps /root/.cache/pnpm /root/.cache/pnpm
 COPY --from=deps /pnpm/store /pnpm/store
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY . .
 
 RUN pnpm install \
-      --offline \
+      --prefer-offline \
       --frozen-lockfile \
       --store-dir=/pnpm/store
 
@@ -66,7 +66,7 @@ RUN pnpm exec esbuild scripts/container-ops.ts \
           /app/ops-dist/
 
 # Nitro 自带服务端依赖。这里只安装运行时动态加载和运维脚本需要的包。
-RUN pnpm --filter=fur-forge-runtime --prod deploy --offline --store-dir=/pnpm/store /app/runtime-deploy
+RUN pnpm --filter=fur-forge-runtime --prod deploy --prefer-offline --store-dir=/pnpm/store /app/runtime-deploy
 
 # ---------- runtime：非 root，只包含运行和运维所需内容 ----------
 FROM node:24.24.0-bookworm-slim AS runtime
