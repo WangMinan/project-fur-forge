@@ -322,13 +322,15 @@ jobs:
             -subj '/CN=public.test.invalid' \
             -addext 'subjectAltName=DNS:public.test.invalid,DNS:admin.test.invalid' \
             -keyout "$cert_dir/privkey.pem" -out "$cert_dir/fullchain.pem"
-          docker run --detach --rm --name fur-forge-nginx-test \
+          # Avoid launching a second nginx process while the first is initializing
+          # its runtime directories. Keep the container until the cleanup step.
+          docker run --detach --name fur-forge-nginx-test \
             --volume "$cert_dir:/etc/letsencrypt/live/ditedog-origin:ro" \
             --network host \
             --volume "${nginx_test}/nginx.conf:/etc/nginx/nginx.conf:ro" \
             --volume "${nginx_test}/conf.d:/etc/nginx/conf.d:ro" \
-            nginx:1.30.4
-          docker exec fur-forge-nginx-test nginx -t
+            nginx:1.30.4 sh -ec 'nginx -t && exec nginx -g "daemon off;"'
+          trap 'docker logs --tail 40 fur-forge-nginx-test 2>&1 | grep -E "nginx:|\[(emerg|alert|crit)\]" || true' ERR
           for host in public.test.invalid admin.test.invalid; do
             curl --retry 5 --retry-connrefused --fail --silent --show-error \
               --cacert "$cert_dir/fullchain.pem" --resolve "$host:443:127.0.0.1" \
