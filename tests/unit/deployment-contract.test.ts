@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
@@ -73,6 +74,10 @@ describe('T52-E6 production deployment contract', () => {
     expect(bootstrap).not.toMatch(/ssl_certificate|listen 443/iu)
     expect(connectionMap).not.toMatch(/listen|server_name|ssl/iu)
     expect(handbookReplacements).toEqual(templatePlaceholders)
+  })
+
+  it.skipIf(process.platform === 'win32')('accepts only isolated DoH HTTP-01 alongside HTTPS origins', () => {
+    execFileSync('bash', ['tests/fixtures/verify-http-origin.sh'])
   })
 
   it('serves challenges outside Nitro and checks both HTTPS hosts and renewal', () => {

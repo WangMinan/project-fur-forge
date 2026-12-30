@@ -323,9 +323,11 @@ docker compose ps
 nginx -t
 systemctl is-active nginx
 ss -lntp | grep '127.0.0.1:3000'
-! ss -lntH | grep -E ':80[[:space:]]'
+bash deploy/host/verify-http-origin.sh --public-host "$PUBLIC_HOST" --admin-host "$ADMIN_HOST"
 ss -lntp | grep ':443'
 ```
+
+网站仍只用 HTTPS 回源。同机独立 DoH 服务若使用 HTTP-01 续期，脚本仅在 Nginx 的 80 监听符合专用验证配置、官网和管理站的 HTTP 请求均返回 404 时报告 `host-port-80-ipdoh-acme-only`。其他 80 监听仍会导致验收失败。请用 root 权限运行，以便核对监听进程。
 
 之后再从正式域名做三视口、登录、上传、发布、下架/purge、告警和恢复验收。
 

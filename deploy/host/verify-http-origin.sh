@@ -64,6 +64,58 @@ check_command() {
   fi
 }
 
+# A separate IP-only DoH certificate uses HTTP-01 on this host. Accept only
+# its known challenge-only vhost, never a general HTTP listener for the site.
+ipdoh_acme_only() {
+  local listener config host status
+  listener="$(ss -lntpH 'sport = :80')" || return 1
+  [[ "$listener" != *$'\n'* && "$listener" == *'("nginx",'* ]] || return 1
+  [[ "$listener" =~ [[:space:]]0\.0\.0\.0:80[[:space:]] ]] || return 1
+
+  # Compare the loaded configuration without recording the machine's IP.
+  # Reject other port 80 directives, including IPv6 and inline declarations.
+  config="$(awk '
+    /^# configuration file / {
+      acme = ($0 == "# configuration file /etc/nginx/conf.d/10-ipdoh-acme.conf:")
+      next
+    }
+    {
+      sub(/#.*/, "")
+      sub(/^[[:space:]]+/, "")
+      sub(/[[:space:]]+$/, "")
+      if (!length) next
+      if (!acme) { other = other " " $0; next }
+      if ($1 == "if" && !sub(/"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"/, "\"IP\"")) exit 1
+      print
+    }
+    END {
+      if (other ~ /[;{}[:space:]]listen[[:space:]]+([^;[:space:]]+:)?0*80[;[:space:]]/) exit 1
+    }
+  ' <<<"$nginx_config")" || return 1
+  [[ "$config" == "$(cat <<'ACME'
+server {
+listen 80 default_server;
+server_name _;
+server_tokens off;
+access_log off;
+if ($host != "IP") { return 404; }
+location ~ ^/\.well-known/acme-challenge/[A-Za-z0-9_-]+$ {
+root /var/www/ipdoh-acme;
+default_type text/plain;
+try_files $uri =404;
+}
+location / { return 404; }
+}
+ACME
+  )" ]] || return 1
+
+  for host in "$public_host" "$admin_host"; do
+    status="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 \
+      --header "Host: $host" http://127.0.0.1/)" || return 1
+    [[ "$status" == 404 ]] || return 1
+  done
+}
+
 printf 'INFO\tcaptured-at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 printf 'INFO\tpublic-host=%s\n' "$public_host"
 printf 'INFO\tadmin-host=%s\n' "$admin_host"
@@ -81,7 +133,7 @@ else
   fail "nginx-config-test"
 fi
 
-nginx_config="$(nginx -T 2>&1)"
+nginx_config="$(nginx -T 2>/dev/null)" || fail "nginx-config-dump"
 if (( require_tls )); then
   if grep -Eq '^[[:space:]]*ssl_certificate[[:space:]]+/etc/letsencrypt/live/ditedog-origin/fullchain\.pem;' <<<"$nginx_config"; then
     pass "nginx-origin-certificate"
@@ -103,12 +155,14 @@ for exact_host in "$public_host" "$admin_host"; do
   fi
 done
 
-listens="$(ss -lntH)"
+listens="$(ss -lntH)" || fail "host-listeners"
 if grep -Eq '[[:space:]][^[:space:]]*:80[[:space:]]' <<<"$listens"; then
-  if (( require_tls )); then
-    fail "unexpected-host-listen-80"
-  else
+  if (( ! require_tls )); then
     pass "host-listen-80"
+  elif ipdoh_acme_only; then
+    pass "host-port-80-ipdoh-acme-only"
+  else
+    fail "unexpected-host-listen-80"
   fi
 elif (( require_tls )); then
   pass "host-port-80-closed"
