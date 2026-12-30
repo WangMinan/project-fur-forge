@@ -1409,7 +1409,7 @@
   },
   {
     "name": "@isaacs/nonrecursive-glob-match",
-    "version": "1.1.9",
+    "version": "1.1.14",
     "license": "BlueOak-1.0.0",
     "repository": null,
     "homepage": "https://github.com/isaacs/nonrecursive-glob-match#readme",
@@ -3697,7 +3697,7 @@
   },
   {
     "name": "brace-expansion",
-    "version": "5.1.0",
+    "version": "5.1.6",
     "license": "MIT",
     "repository": null,
     "homepage": "https://github.com/juliangruber/brace-expansion#readme",
@@ -7313,7 +7313,7 @@
   },
   {
     "name": "minimatch",
-    "version": "11.0.19",
+    "version": "11.0.30",
     "license": "BlueOak-1.0.0",
     "repository": null,
     "homepage": "https://github.com/isaacs/minimatch#readme",
@@ -7649,7 +7649,7 @@
   },
   {
     "name": "node-forge",
-    "version": "1.4.4",
+    "version": "1.6.0",
     "license": "(BSD-3-Clause OR GPL-2.0)",
     "repository": null,
     "homepage": "https://github.com/digitalbazaar/forge",
@@ -9969,7 +9969,7 @@
   },
   {
     "name": "tar",
-    "version": "8.1.10",
+    "version": "8.2.3",
     "license": "BlueOak-1.0.0",
     "repository": null,
     "homepage": "https://github.com/isaacs/node-tar#readme",

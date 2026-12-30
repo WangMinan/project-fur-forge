@@ -101,6 +101,23 @@ describe('T52-E6 production deployment contract', () => {
     expect(environment).not.toMatch(/^APP_IMAGE_TAG=/mu)
   })
 
+  it('deploys only the pinned runtime workspace alongside Nitro output', () => {
+    const app = JSON.parse(source('package.json'))
+    const runtime = JSON.parse(source('deploy/runtime/package.json'))
+    const dockerfile = source('Dockerfile')
+    expect(Object.keys(runtime.dependencies).sort()).toEqual([
+      '@alicloud/esa20240910', '@alicloud/openapi-core', '@seydx/node-av-ffmpeg-lgpl',
+      'ali-oss', 'better-sqlite3', 'drizzle-orm',
+    ])
+    for (const [name, version] of Object.entries(runtime.dependencies)) {
+      expect(version).toBe('catalog:')
+      expect(app.dependencies[name]).toBe(version)
+    }
+    expect(dockerfile).toContain('COPY deploy/runtime/package.json ./deploy/runtime/')
+    expect(dockerfile).toContain('pnpm --filter=' + runtime.name + ' --prod deploy --offline')
+    expect(dockerfile).not.toContain('deploy --legacy')
+  })
+
   it('runs the published image as the non-root Node user', () => {
     const dockerfile = source('Dockerfile')
     const containerOps = source('scripts/container-ops.ts')

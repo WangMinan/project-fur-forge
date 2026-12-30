@@ -4,6 +4,7 @@
 .env*
 config/runtime.local.json
 node_modules
+**/node_modules
 .nuxt
 .output
 .cache
