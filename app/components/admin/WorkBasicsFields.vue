@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workSuitOptions } from '~/utils/suit-options'
 import type { WorkBasicsForm, WorkFormErrors } from '~/utils/work-form'
 import { PUBLIC_FEATURED_LIMIT } from '~/utils/work-form'
 import { ADOPTION_CATALOG_MEDIA_HINT, WORK_PURPOSE_VALUES } from '~~/shared/schemas/work'
@@ -86,7 +87,12 @@ function errorFor(key: keyof WorkFormErrors) {
         <p v-if="errorFor('slug')" id="f-slug-error" class="field__error">{{ errorFor('slug') }}</p>
       </div>
 
-      <div class="field" :class="{ 'field--wide': form.purpose !== 'adoption' }">
+      <div class="field">
+        <label class="field__label" for="f-suit-type">兽装类型</label>
+        <AdminSelect id="f-suit-type" v-model="form.suitType" :disabled="disabled" :options="workSuitOptions" />
+        <p class="field__hint">选择「不展示」时，作品详情页会隐藏此项。</p>
+      </div>
+      <div class="field">
         <label class="field__label" for="f-purpose">内部用途 <span aria-hidden="true">*</span></label>
         <AdminSelect id="f-purpose" v-model="form.purpose" :disabled="disabled" :options="purposeOptions" />
         <p class="field__hint">仅管理端可见；领养作品会额外启用领养状态、画师、价格和横版封面。</p>

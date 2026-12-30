@@ -246,6 +246,10 @@ onMounted(() => {
             <dt>{{ t('ui.species') }}</dt>
             <dd>{{ dto.species }}</dd>
           </div>
+          <div v-if="dto.suitType">
+            <dt>{{ t('ui.suitType') }}</dt>
+            <dd>{{ t(dto.suitType === 'fullsuit' ? 'ui.suitFull' : 'ui.suitPartial') }}</dd>
+          </div>
           <div v-if="isAdoptionArchive">
             <dt>{{ t('ui.contentType') }}</dt>
             <dd>{{ t('ui.adoptions') }}</dd>

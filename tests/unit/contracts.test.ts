@@ -106,7 +106,7 @@ describe('T22 work mutation contracts', () => {
 
   it('rejects every retired field, cross-purpose fields and invalid prices', () => {
     const legacyFields = {
-      suitType: 'partial',
+      suitType: 'full',
       ownerDisplay: '角色主',
       ownerContact: 'private',
       featureTags: ['柔软'],

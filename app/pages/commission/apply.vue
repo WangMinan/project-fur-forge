@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SuitType } from '~~/shared/schemas/suit-type'
+import { suitOptions } from '~/utils/suit-options'
 import { PROJECT_NAME } from '~~/shared/constants/project'
 import {
   completeCommissionUploadResponseSchema,
@@ -42,6 +44,7 @@ type Stage = 'idle' | 'digesting' | 'uploading' | 'validating' | 'submitting' | 
 
 const form = reactive({
   adultConfirmed: false,
+  suitType: 'fullsuit' as SuitType,
   nickname: '',
   species: '',
   phone: '',
@@ -323,6 +326,7 @@ async function submit() {
           expectedUploadVersion: session.version,
           nickname: form.nickname.trim(),
           species: form.species.trim(),
+          suitType: form.suitType,
           phone: form.phone.trim() ? { countryCode: '+86', number: form.phone.trim() } : null,
           privacyNoticeAcknowledged: form.privacyNoticeAcknowledged,
           qq: form.qq,
@@ -448,6 +452,10 @@ onBeforeUnmount(() => {
             maxlength="50" autocomplete="off"
             @blur="validateField('species')"
           />
+          <div class="commission-apply__suit">
+            <label for="commission-suit">兽装类型 <span aria-hidden="true">*</span></label>
+            <AdminSelect id="commission-suit" v-model="form.suitType" required :options="suitOptions" :disabled="busy || submissionUncertain" />
+          </div>
           <PublicFormField
             id="commission-phone"
             v-model="form.phone"
@@ -594,6 +602,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.commission-apply__suit { display: grid; grid-column: 1 / -1; gap: var(--space-2); }
+.commission-apply__suit label { color: var(--public-text-secondary); font-size: var(--font-size-sm); font-weight: 600; }
+.commission-apply__suit :deep(.admin-select__trigger) { font-size: inherit; border-color: var(--public-border-primary); }
 .commission-apply__intro {
   position: relative;
   max-width: 56rem;

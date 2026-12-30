@@ -8,6 +8,7 @@ import { AdminApiError } from './useAdminApi'
 
 function draftFrom(detail: CommissionSubmissionDetailDto | null) {
   return {
+    suitType: detail?.suitType ?? '' as const,
     nickname: detail?.nickname ?? '', channel: detail?.channel ?? 'qq' as 'qq' | 'wechat' | 'other',
     channelLabel: detail?.channelLabel ?? '', species: detail?.species ?? '',
     phoneNumber: detail?.phone?.number ?? '', qq: detail?.qq ?? '', otherContact: detail?.otherContact ?? '',
@@ -45,6 +46,7 @@ export function useManualCommission(initial: CommissionSubmissionDetailDto | nul
     const text = (value: string) => value.trim() || null
     return {
       nickname: draft.nickname, channel: draft.channel, channelLabel: draft.channel === 'other' ? text(draft.channelLabel) : null,
+      suitType: draft.suitType || null,
       species: text(draft.species), phone: text(draft.phoneNumber) ? { countryCode: '+86' as const, number: draft.phoneNumber.trim() } : null,
       qq: text(draft.qq), otherContact: text(draft.otherContact),
       heightCm: text(draft.heightCm) ? Number(draft.heightCm) : null, weightKg: text(draft.weightKg) ? Number(draft.weightKg) : null,

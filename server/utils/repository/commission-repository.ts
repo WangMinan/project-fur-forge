@@ -1,3 +1,5 @@
+import type { CommissionContact } from '../../../shared/schemas/commission'
+import type { SuitType } from '../../../shared/schemas/suit-type'
 import { commissionPii } from '../commission-pii'
 import type { CommissionPrivateFields, ProtectedCommissionFields } from '../commission-pii'
 import type Database from 'better-sqlite3'
@@ -46,6 +48,7 @@ export interface CommissionSubmissionSummary {
   handledBy: string | null
   id: string
   nickname: string
+  suitType: SuitType | null
   species: string | null
   phoneCountryCode: '+86'
   receiptCode: string
@@ -153,15 +156,13 @@ export function expireCommissionUpload(
 }
 
 export function submissionColumns(sqlite: Database.Database) {
-  // 部署窗口内允许新应用先只读旧库，避免管理列表因 species 尚未扩列而整体 500；
-  // 新投递仍要求 0042 完成后才可写入 species。
-  const hasSpecies = (sqlite.pragma(
-    'table_info(commission_submissions)',
-  ) as { name: string }[]).some(column => column.name === 'species')
-  const manual = (sqlite.pragma('table_info(commission_submissions)') as { name: string }[]).some(column => column.name === 'origin')
+  const columns = new Set((sqlite.pragma('table_info(commission_submissions)') as { name: string }[]).map(column => column.name))
+  const manual = columns.has('origin')
+  const hasSpecies = columns.has('species')
   return `
     ${manual ? `origin, channel, channel_label AS channelLabel, original_applied_on AS originalAppliedOn, historical_handled_on AS historicalHandledOn, offline_adult_confirmed AS offlineAdultConfirmed, offline_privacy_confirmed AS offlinePrivacyConfirmed` : `'website' AS origin, NULL AS channel, NULL AS channelLabel, NULL AS originalAppliedOn, NULL AS historicalHandledOn, 0 AS offlineAdultConfirmed, 0 AS offlinePrivacyConfirmed`},
     id, receipt_code AS receiptCode, nickname,
+    ${columns.has('suit_type') ? 'suit_type AS suitType' : 'NULL AS suitType'},
     ${hasSpecies ? 'species' : 'NULL AS species'},
     phone_country_code AS phoneCountryCode,
     design_asset_id AS designAssetId, status,
@@ -202,6 +203,24 @@ export function findCommissionSubmission(
   return { ...summary, ...commissionPii().reveal(id, {
     phone_cipher, phone_index, qq_cipher, qq_index, height_cipher, weight_cipher, note_cipher, contact_cipher,
   }) }
+}
+
+export function updateWebsiteContactRow(
+  sqlite: Database.Database, id: string, version: number, input: CommissionContact, now: number,
+) {
+  const fields = commissionPii().protect(id, {
+    phoneNumber: input.phone?.number ?? null, qq: input.qq,
+    heightCm: input.heightCm, weightKgTenths: Math.round(input.weightKg * 10),
+    otherContact: null, internalNote: null,
+  })
+  return sqlite.prepare(`
+    UPDATE commission_submissions
+    SET nickname = ?, species = ?, suit_type = ?, phone_cipher = ?, phone_index = ?,
+        qq_cipher = ?, qq_index = ?, height_cipher = ?, weight_cipher = ?,
+        version = version + 1, updated_at = ?
+    WHERE id = ? AND version = ? AND origin = 'website' AND email_deletion_pending = 0
+  `).run(input.nickname, input.species, input.suitType, fields.phone_cipher, fields.phone_index,
+    fields.qq_cipher, fields.qq_index, fields.height_cipher, fields.weight_cipher, now, id, version).changes
 }
 
 export function updateCommissionSubmissionRow(

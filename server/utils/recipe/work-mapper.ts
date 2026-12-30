@@ -1,3 +1,4 @@
+import type { SuitType } from '../../../shared/schemas/suit-type'
 import {
   publicWorkDtoSchema,
 } from '../../../shared/schemas/work'
@@ -13,6 +14,7 @@ export interface WorkRecord {
   version: number
   slug: string
   characterName: string
+  suitType?: SuitType | null
   species: string
   purpose: WorkPurpose
   publicationStatus: PublicationStatus
@@ -34,5 +36,6 @@ export function toPublicWorkDto(record: WorkRecord): PublicWorkDto | null {
     slug: record.slug,
     characterName: record.characterName,
     species: record.species,
+    ...(record.suitType ? { suitType: record.suitType } : {}),
   })
 }

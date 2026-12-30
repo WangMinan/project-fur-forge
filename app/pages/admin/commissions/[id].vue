@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { suitLabel } from '~~/shared/schemas/suit-type'
 import {
   commissionSubmissionDetailResponseSchema,
   updateCommissionSubmissionResponseSchema,
@@ -19,6 +20,14 @@ const adminApi = useAdminApi()
 const detail = ref<CommissionSubmissionDetailDto | null>(null)
 const pageStatus = ref<'error' | 'loading' | 'ready'>('loading')
 const editing = shallowRef(false)
+const editingContact = shallowRef(false)
+const contactSaved = shallowRef(false)
+function finishContact(value?: CommissionSubmissionDetailDto) {
+  if (value) detail.value = value
+  contactSaved.value = Boolean(value)
+  editingContact.value = false
+  void nextTick(() => document.getElementById('edit-contact')?.focus({ preventScroll: true }))
+}
 const imageError = shallowRef(false)
 const detailHeader = useTemplateRef<HTMLElement>('detailHeader')
 function manualSaved(value: CommissionSubmissionDetailDto) {
@@ -230,7 +239,7 @@ onMounted(() => void load())
         <div class="commission-detail__tools">
           <div class="commission-detail__actions">
             <AdminAction v-if="detail?.origin === 'manual'" data-commission-edit variant="primary" :disabled="exporting" @click="editing = true">编辑申请</AdminAction>
-            <AdminAction v-if="exportable" class="commission-detail__export-action" :loading="exporting" loading-label="导出中…" variant="primary" @click="exportWorkOrder">导出制作单</AdminAction>
+            <AdminAction v-if="exportable" :disabled="editingContact" class="commission-detail__export-action" :loading="exporting" loading-label="导出中…" variant="primary" @click="exportWorkOrder">导出制作单</AdminAction>
           </div>
           <p v-if="exportError" role="alert" class="commission-detail__error">
             {{ exportError }}
@@ -257,10 +266,19 @@ onMounted(() => void load())
       <AdminManualCommissionForm v-else-if="detail && editing" :initial="detail" class="commission-detail__manual" @saved="manualSaved" />
       <template v-else-if="detail">
         <section class="commission-detail__card" aria-labelledby="commission-contact-title">
-          <h2 id="commission-contact-title">申请与联系</h2>
-          <dl class="commission-detail__facts">
+          <div class="commission-detail__contact-heading">
+            <h2 id="commission-contact-title">申请与联系</h2>
+            <AdminAction
+              v-if="!editingContact && detail.origin === 'website'" id="edit-contact" size="small"
+              :disabled="saving || exporting" @click="editingContact = true; contactSaved = false"
+            >编辑资料</AdminAction>
+          </div>
+          <p v-if="contactSaved" class="commission-detail__success" role="status">申请资料已保存。</p>
+          <AdminCommissionContactForm v-if="editingContact" :detail="detail" @cancel="finishContact()" @saved="finishContact" />
+          <dl v-else class="commission-detail__facts">
             <div><dt>称呼</dt><dd>{{ detail.nickname }}</dd></div>
             <div><dt>物种</dt><dd>{{ detail.species ?? (detail.origin === 'manual' ? '未填写' : '待人工补录') }}</dd></div>
+            <div><dt>兽装类型</dt><dd>{{ suitLabel(detail.suitType) }}</dd></div>
             <div><dt>申请编号</dt><dd>{{ detail.receiptCode }}</dd></div>
             <div><dt>手机号</dt><dd>{{ detail.phone ? `${detail.phone.countryCode} ${detail.phone.number}` : '未填写' }}</dd></div>
             <div><dt>QQ</dt><dd>{{ detail.qq ?? '未填写' }}</dd></div>
@@ -330,10 +348,10 @@ onMounted(() => void load())
           <p v-if="saveSuccess" role="status" class="commission-detail__success">
             {{ saveSuccess }}
           </p>
-          <AdminAction :loading="saving" loading-label="保存中…" variant="primary" @click="save">保存处理结果</AdminAction>
+          <AdminAction :disabled="editingContact" :loading="saving" loading-label="保存中…" variant="primary" @click="save">保存处理结果</AdminAction>
         </section>
         <section
-          v-if="detail.status === 'rejected'"
+          v-if="!editingContact && detail.status === 'rejected'"
           class="commission-detail__card"
           aria-labelledby="commission-deletion-title"
         >
@@ -374,6 +392,7 @@ onMounted(() => void load())
 
 .commission-detail__manual { grid-column: 1 / -1; }
 .commission-detail__note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.commission-detail__contact-heading,
 .commission-detail__header {
   display: flex;
   flex-wrap: wrap;

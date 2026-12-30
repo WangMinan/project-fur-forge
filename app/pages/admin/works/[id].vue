@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { suitLabel } from '~~/shared/schemas/suit-type'
 import AdminDiscardChangesDialog from '~/components/admin/DiscardChangesDialog.vue'
 import {
   managedWorkResponseSchema,
@@ -413,6 +414,10 @@ useSeoMeta({
                 <div class="preview-card__fact">
                   <dt>物种</dt>
                   <dd>{{ preview.species }}</dd>
+                </div>
+                <div v-if="preview.suitType" class="preview-card__fact">
+                  <dt>兽装类型</dt>
+                  <dd>{{ suitLabel(preview.suitType) }}</dd>
                 </div>
                 <div class="preview-card__fact">
                   <dt>用途</dt>

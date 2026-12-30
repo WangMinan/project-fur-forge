@@ -1,3 +1,4 @@
+import { suitLabel } from '../../../shared/schemas/suit-type'
 import nodemailer from 'nodemailer'
 import type { SendMailOptions } from 'nodemailer'
 import type Database from 'better-sqlite3'
@@ -61,6 +62,7 @@ export function commissionMail(sqlite: Database.Database, row: CommissionEmailRo
       `投递编号：${submission.receiptCode}`,
       `提交时间：${new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'medium', timeStyle: 'medium' }).format(submission.createdAt)}（北京时间）`,
       `称呼：${submission.nickname}`, `物种：${submission.species ?? '未填写'}`,
+      `兽装类型：${suitLabel(submission.suitType)}`,
       `手机号：${submission.phoneNumber ? `${submission.phoneCountryCode} ${submission.phoneNumber}` : '未填写'}`, `QQ：${submission.qq}`,
       `身高：${submission.heightCm} cm`, `体重：${submission.weightKgTenths / 10} kg`,
       `后台详情（需登录）：${config.adminBaseUrl}/admin/commissions/${submission.id}`,

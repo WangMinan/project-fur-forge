@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { suitLabel } from '~~/shared/schemas/suit-type'
 import type { CommissionSubmissionListItemDto } from '~~/shared/types/contracts'
 import { commissionSourceLabel } from '~/utils/commission-source'
 import { COMMISSION_EMAIL_LABELS } from '~/utils/commission-email'
@@ -23,7 +24,7 @@ function formatTime(value: string) {
 <template>
   <AdminListTable
     label="委托申请表格"
-    :columns="['申请人', '物种', '来源', '申请时间', '处理状态', '申请编号', '邮件通知', '操作']"
+    :columns="['申请人', '物种', '来源', '申请时间', '处理状态', '兽装类型', '邮件通知', '操作']"
   >
     <tr v-for="item in items" :key="item.id" class="commission-inbox__row">
       <td>
@@ -38,7 +39,7 @@ function formatTime(value: string) {
         <small v-if="item.origin === 'manual'" class="commission-list__original">原申请：{{ item.originalAppliedOn ?? '未填写' }}</small>
       </td>
       <td><AdminStatusBadge v-bind="statuses[item.status]" /></td>
-      <td class="commission-list__muted">{{ item.receiptCode }}</td>
+      <td class="commission-list__muted">{{ suitLabel(item.suitType) }}</td>
       <td class="commission-list__muted">{{ COMMISSION_EMAIL_LABELS[item.emailNotificationStatus] }}</td>
       <td>
         <div class="commission-list__actions">
@@ -61,7 +62,7 @@ function formatTime(value: string) {
             <div><dt>{{ item.origin === 'manual' ? '录入时间' : '提交时间' }}</dt><dd><time :datetime="item.createdAt">{{ formatTime(item.createdAt) }}</time></dd></div>
             <div><dt>来源</dt><dd>{{ commissionSourceLabel(item) }}</dd></div>
             <div v-if="item.origin === 'manual'"><dt>原申请日期</dt><dd>{{ item.originalAppliedOn ?? '未填写' }}</dd></div>
-            <div><dt>申请编号</dt><dd>{{ item.receiptCode }}</dd></div>
+            <div><dt>兽装类型</dt><dd>{{ suitLabel(item.suitType) }}</dd></div>
             <div><dt>邮件通知</dt><dd>{{ COMMISSION_EMAIL_LABELS[item.emailNotificationStatus] }}</dd></div>
           </dl>
           <div class="commission-list__actions">

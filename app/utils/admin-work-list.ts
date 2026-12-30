@@ -1,3 +1,5 @@
+import type { SuitType } from '~~/shared/schemas/suit-type'
+import type { SuitFilter } from './suit-options'
 import type {
   PublicationStatus,
   WorkPurpose,
@@ -8,6 +10,7 @@ export const ADMIN_WORK_PAGE_SIZES = [10, 20, 50] as const
 
 export interface AdminWorkListEntry {
   characterName: string
+  suitType?: SuitType | null | undefined
   species: string
   purpose: WorkPurpose
   publicationStatus: PublicationStatus
@@ -16,6 +19,7 @@ export interface AdminWorkListEntry {
 export interface AdminWorkListFilters {
   publicationStatus: PublicationStatus | 'all'
   purpose: WorkPurpose | 'all'
+  suitType?: SuitFilter
   query: string
 }
 
@@ -27,6 +31,7 @@ export function filterAdminWorks<T extends AdminWorkListEntry>(
     (filters.purpose === 'all' || work.purpose === filters.purpose)
     && (filters.publicationStatus === 'all'
       || work.publicationStatus === filters.publicationStatus)
+    && (filters.suitType === undefined || filters.suitType === 'all' || (work.suitType ?? '') === filters.suitType)
     && includesSearchText(`${work.characterName} ${work.species}`, filters.query)
   ))
 }

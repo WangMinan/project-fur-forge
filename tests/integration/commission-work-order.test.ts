@@ -1,3 +1,4 @@
+import { updateCommissionContact, updateCommissionSubmission } from '../../server/utils/service/commission-management'
 import { commissionPii } from '../../server/utils/commission-pii'
 import { websiteFields } from '../helpers/commission-fields'
 import { createHash } from 'node:crypto'
@@ -63,6 +64,17 @@ afterEach(() => {
 })
 
 describe('commission work order PDF', () => {
+  it.each(['pending', 'accepted', 'rejected'] as const)('edits %s contact fields without changing the handling record', (status) => {
+    const original = updateCommissionSubmission(sqlite, SUBMISSION_ID, 2, { actorUserId: USER_ID, status, internalNote: '原备注' })
+    const contact = { nickname: '样例', species: '狐狸', suitType: null, phone: null, qq: '660055', heightCm: 172, weightKg: 56.5 }
+    const legacy = updateCommissionContact(sqlite, SUBMISSION_ID, original.version, contact, USER_ID)
+    expect(legacy).toMatchObject({ ...contact, status, internalNote: '原备注', handledAt: original.handledAt, receiptCode: original.receiptCode })
+    const saved = updateCommissionContact(sqlite, SUBMISSION_ID, legacy.version, { ...contact, suitType: 'partial' }, USER_ID)
+    expect(saved.suitType).toBe('partial')
+    expect(() => updateCommissionContact(sqlite, SUBMISSION_ID, original.version, contact, USER_ID)).toThrow('stale')
+    expect(() => updateCommissionContact(sqlite, SUBMISSION_ID, saved.version, contact, USER_ID)).toThrow('Invalid contact')
+  })
+
   it('paginates a long note instead of clipping private application information', async () => {
     sqlite.prepare('UPDATE commission_submissions SET note_cipher = ? WHERE id = ?')
       .run(commissionPii().seal(SUBMISSION_ID, 'internalNote', '长备注应完整保留，不覆盖其他字段。'.repeat(100)), SUBMISSION_ID)

@@ -29,6 +29,7 @@
 | 需求19 · 已领养作品发布 | 用户已验收 | [STATE](需求19-已领养作品发布/STATE.md) · [SPEC](需求19-已领养作品发布/requirements/SPEC.md) · [TASKS](需求19-已领养作品发布/implementation/TASKS.md) |
 | 需求20 · 官网委托手机号选填与 QQ 查重 | 本地实现，待发布 | [STATE](需求20-官网委托手机号选填/STATE.md) · [SPEC](需求20-官网委托手机号选填/requirements/SPEC.md) · [TASKS](需求20-官网委托手机号选填/implementation/TASKS.md) |
 | 需求21 · 委托资料加密 | 本地实现，待发布 | [STATE](需求21-委托资料加密/STATE.md) · [SPEC](需求21-委托资料加密/requirements/SPEC.md) · [TASKS](需求21-委托资料加密/implementation/TASKS.md) |
+| 需求22 · 兽装类型与委托资料编辑 | 用户已验收 | [STATE](需求22-兽装类型与委托资料编辑/STATE.md) · [SPEC](需求22-兽装类型与委托资料编辑/requirements/SPEC.md) · [TASKS](需求22-兽装类型与委托资料编辑/implementation/TASKS.md) |
 
 ## 按主题补读
 

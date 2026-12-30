@@ -48,6 +48,7 @@ export const works = sqliteTable('works', {
   id: text('id').primaryKey(),
   slug: text('slug').notNull(),
   characterName: text('character_name').notNull(),
+  suitType: text('suit_type', { enum: ['fullsuit', 'partial'] }),
   species: text('species').notNull(),
   purpose: text('purpose').notNull(),
   adoptionStatus: text('adoption_status'),
@@ -79,6 +80,7 @@ export const works = sqliteTable('works', {
     'works_character_name_nonempty',
     sql`${table.characterName} = trim(${table.characterName}) AND length(${table.characterName}) BETWEEN 1 AND 100`,
   ),
+  check('works_suit_type', sql`${table.suitType} IN ('fullsuit','partial')`),
   check(
     'works_species_nonempty',
     sql`${table.species} = trim(${table.species}) AND length(${table.species}) BETWEEN 1 AND 100`,
@@ -405,6 +407,7 @@ export const commissionSubmissions = sqliteTable('commission_submissions', {
   nickname: text('nickname').notNull(),
   // 0042 以前的真实申请无法由 Agent 猜测物种，因此旧行允许 NULL；
   // 所有新投递由请求 Schema 强制填写。
+  suitType: text('suit_type', { enum: ['fullsuit', 'partial'] }),
   species: text('species'),
   phoneCountryCode: text('phone_country_code').notNull().default('+86'),
   phoneIndex: text('phone_index'),
@@ -453,6 +456,7 @@ export const commissionSubmissions = sqliteTable('commission_submissions', {
     'commission_submissions_nickname',
     sql`${table.nickname} = trim(${table.nickname}) AND length(${table.nickname}) BETWEEN 1 AND 50`,
   ),
+  check('commission_submissions_suit_type', sql`${table.suitType} IN ('fullsuit','partial')`),
   check(
     'commission_submissions_species',
     sql`${table.species} IS NULL OR (${table.species} = trim(${table.species}) AND length(${table.species}) BETWEEN 1 AND 50 AND ${table.species} NOT GLOB '*[<>]*')`,

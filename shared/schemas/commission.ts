@@ -1,3 +1,4 @@
+import { suitTypeSchema } from './suit-type'
 import { z } from 'zod'
 import { commissionEmailStatusSchema } from './commission-email'
 import {
@@ -85,6 +86,7 @@ export const createCommissionSubmissionRequestSchema = z.object({
   uploadSessionId: resourceIdSchema,
   expectedUploadVersion: resourceVersionSchema,
   nickname: z.string().trim().min(1).max(50),
+  suitType: suitTypeSchema,
   species: z.string().trim().min(1).max(50),
   phone: commissionPhoneSchema.nullish(),
   qq: z.string().regex(/^[1-9]\d{4,11}$/u),
@@ -93,6 +95,20 @@ export const createCommissionSubmissionRequestSchema = z.object({
   privacyNoticeAcknowledged: z.literal(true),
   // Honeypot: real clients leave this absent or empty.
   website: z.string().max(0).optional(),
+}).strict()
+
+export const commissionContactSchema = createCommissionSubmissionRequestSchema.pick({
+  nickname: true, species: true, suitType: true, phone: true, qq: true, heightCm: true, weightKg: true,
+}).extend({
+  species: z.string().trim().min(1).max(50).regex(/^[^<>]+$/u).nullable(),
+  suitType: suitTypeSchema.nullable(),
+  phone: commissionPhoneSchema.nullable(),
+}).strict()
+export type CommissionContact = z.infer<typeof commissionContactSchema>
+
+export const updateCommissionContactRequestSchema = z.object({
+  expectedVersion: resourceVersionSchema,
+  contact: commissionContactSchema,
 }).strict()
 
 export const createCommissionSubmissionResponseSchema = apiSuccessSchema(
@@ -116,6 +132,7 @@ export const commissionSubmissionListItemDtoSchema = z.object({
   id: resourceIdSchema,
   receiptCode: z.string().min(8).max(24),
   nickname: z.string().min(1).max(50),
+  suitType: suitTypeSchema.nullable().default(null),
   species: z.string().min(1).max(50).nullable(),
   status: commissionSubmissionStatusSchema,
   createdAt: z.string().datetime({ offset: true }),

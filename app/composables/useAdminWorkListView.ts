@@ -1,3 +1,4 @@
+import type { SuitFilter } from '~/utils/suit-options'
 import type { Ref } from 'vue'
 import type {
   PublicationStatus,
@@ -12,6 +13,7 @@ import {
 
 export function useAdminWorkListView(works: Ref<WorkListItemDto[]>) {
   const query = shallowRef('')
+  const suitType = shallowRef<SuitFilter>('all')
   const purpose = shallowRef<WorkPurpose | 'all'>('all')
   const publicationStatus = shallowRef<PublicationStatus | 'all'>('all')
   const page = shallowRef(1)
@@ -20,6 +22,7 @@ export function useAdminWorkListView(works: Ref<WorkListItemDto[]>) {
   const filteredWorks = computed(() => filterAdminWorks(works.value, {
     publicationStatus: publicationStatus.value,
     purpose: purpose.value,
+    suitType: suitType.value,
     query: query.value,
   }))
   const pageCount = computed(() => adminWorkPageCount(filteredWorks.value.length, pageSize.value))
@@ -37,11 +40,12 @@ export function useAdminWorkListView(works: Ref<WorkListItemDto[]>) {
   ))
   const filtersActive = computed(() => (
     query.value.trim().length > 0
+    || suitType.value !== 'all'
     || purpose.value !== 'all'
     || publicationStatus.value !== 'all'
   ))
 
-  watch([query, purpose, publicationStatus, pageSize], () => {
+  watch([query, suitType, purpose, publicationStatus, pageSize], () => {
     page.value = 1
   })
   watch(pageCount, (count) => {
@@ -52,6 +56,7 @@ export function useAdminWorkListView(works: Ref<WorkListItemDto[]>) {
 
   function resetFilters() {
     query.value = ''
+    suitType.value = 'all'
     purpose.value = 'all'
     publicationStatus.value = 'all'
   }
@@ -64,6 +69,7 @@ export function useAdminWorkListView(works: Ref<WorkListItemDto[]>) {
     pageSize,
     publicationStatus,
     purpose,
+    suitType,
     query,
     resetFilters,
     visibleFrom,

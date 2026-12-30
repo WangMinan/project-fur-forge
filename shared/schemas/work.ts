@@ -1,3 +1,4 @@
+import { suitTypeSchema } from './suit-type'
 import { imageCompositionsSchema, workDisplaySettingsSchema } from './image-composition'
 import { z } from 'zod'
 import {
@@ -28,6 +29,7 @@ export const slugSchema = z.string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
 const publicWorkBaseSchema = z.object({
+  suitType: suitTypeSchema.optional(),
   id: resourceIdSchema,
   slug: slugSchema,
   characterName: z.string().trim().min(1).max(100),
@@ -42,6 +44,7 @@ export const publicAdoptionWorkDtoSchema = publicWorkBaseSchema.extend({
 export const publicWorkDtoSchema = publicWorkBaseSchema
 
 const mutableWorkBaseSchema = z.object({
+  suitType: suitTypeSchema.nullish(),
   slug: slugSchema,
   characterName: z.string().trim().min(1).max(100),
   species: z.string().trim().min(1).max(100),

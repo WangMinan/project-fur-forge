@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { migrateDatabase, openDatabase } from '../../server/utils/database'
 import { createManualCommission, manualCommissionConflicts, updateManualCommission } from '../../server/utils/service/manual-commission'
-import { createCommissionUpload, completeCommissionUpload, cancelCommissionUpload, cleanupExpiredCommissionUploads, createCommissionSubmission } from '../../server/utils/service/commission-management'
+import { updateCommissionContact, createCommissionUpload, completeCommissionUpload, cancelCommissionUpload, cleanupExpiredCommissionUploads, createCommissionSubmission } from '../../server/utils/service/commission-management'
 import { enqueueCommissionEmails } from '../../server/utils/repository/commission-email'
 import { getCommissionEmails, requestCommissionEmailRetry } from '../../server/utils/service/commission-email'
 import { previewCommissionDeletion, executeCommissionDeletion } from '../../server/utils/service/commission-retention'
@@ -236,11 +236,14 @@ describe('manual commissions', () => {
     const created = await createCommissionUpload(database.sqlite, storage, { appEnv: 'test' }, expected)
     storage.seedPrivate(storage.signedPuts.at(-1)!.objectKey, bytes, 'image/png')
     const completed = await completeCommissionUpload(database.sqlite, storage, created.session.uploadSessionId, created.token, created.session.version)
-    const input = { adultConfirmed: true as const, privacyNoticeAcknowledged: true as const, nickname: '虚构官网投递', species: '犬',
+    const input = { suitType: 'fullsuit' as const, adultConfirmed: true as const, privacyNoticeAcknowledged: true as const, nickname: '虚构官网投递', species: '犬',
       phone, qq: '88001199', heightCm: 170, weightKg: 60, uploadSessionId: completed.uploadSessionId, expectedUploadVersion: completed.version }
     expect(() => createCommissionSubmission(database.sqlite, { ...input, phone: null }, created.token))
       .toThrow(expect.objectContaining({ statusCode: 409, reason: 'COMMISSION_QQ_PENDING' }))
-    expect(createCommissionSubmission(database.sqlite, { ...input, qq: '88001200' }, created.token)).toHaveProperty('receiptCode')
+    const id = randomUUID()
+    expect(createCommissionSubmission(database.sqlite, { ...input, qq: '88001200' }, created.token, { id })).toHaveProperty('receiptCode')
+    expect(() => updateCommissionContact(database.sqlite, id, 1, input, actor))
+      .toThrow(expect.objectContaining({ statusCode: 409, reason: 'COMMISSION_QQ_PENDING' }))
     const manual = await createCommissionUpload(database.sqlite, storage, { appEnv: 'test' }, expected, { actorUserId: actor })
     expect(() => createCommissionSubmission(database.sqlite, { ...input, uploadSessionId: manual.session.uploadSessionId, expectedUploadVersion: manual.session.version }, manual.token)).toThrow('not found')
   })

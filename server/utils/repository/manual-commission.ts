@@ -31,6 +31,7 @@ export function writeManualCommission(sqlite: Database.Database, options: {
   const values = {
     id, nickname: f.nickname, channel: f.channel, channel_label: f.channelLabel,
     species: f.species,
+    ...(f.suitType === undefined ? {} : { suit_type: f.suitType }),
     ...commissionPii().protect(id, {
       phoneNumber: f.phone?.number ?? null, qq: f.qq, otherContact: f.otherContact,
       heightCm: f.heightCm, weightKgTenths: f.weightKg === null ? null : Math.round(f.weightKg * 10),
@@ -50,7 +51,13 @@ export function writeManualCommission(sqlite: Database.Database, options: {
     return 1
   }
   // Keys come only from the fixed mapping above, never from request keys.
-  return sqlite.prepare(`UPDATE commission_submissions SET ${Object.keys(values).filter(key => key !== 'id').map(key => `${key} = @${key}`).join(',')}, version = version + 1
+  const assignments = Object.keys(values).filter(key => key !== 'id').map((key) => {
+    if (key === 'handled_at' || key === 'handled_by') {
+      return `${key} = CASE WHEN status = @status THEN ${key} ELSE @${key} END`
+    }
+    return `${key} = @${key}`
+  })
+  return sqlite.prepare(`UPDATE commission_submissions SET ${assignments.join(', ')}, version = version + 1
     WHERE id = @id AND version = @version AND origin = 'manual' AND email_deletion_pending = 0`)
     .run({ ...values, version: options.expectedVersion }).changes
 }

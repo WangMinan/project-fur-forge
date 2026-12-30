@@ -1,3 +1,4 @@
+import type { SuitType } from '~~/shared/schemas/suit-type'
 import type {
   AdoptionStatus,
   ManagedWorkDto,
@@ -20,6 +21,7 @@ export interface WorkBasicsForm {
   priceYuan: string
   purpose: WorkPurpose
   slug: string
+  suitType: SuitType | ''
   species: string
 }
 
@@ -44,6 +46,7 @@ export function emptyWorkForm(): WorkBasicsForm {
     priceYuan: '',
     purpose: 'commission',
     slug: '',
+    suitType: '',
     species: '',
   }
 }
@@ -68,6 +71,7 @@ export function workFormFromDto(dto: ManagedWorkDto): WorkBasicsForm {
       : '',
     purpose: dto.purpose,
     slug: dto.slug,
+    suitType: dto.suitType ?? '',
     species: dto.species,
   }
 }
@@ -109,6 +113,7 @@ export function toWorkFieldsPayload(form: WorkBasicsForm): WorkFields {
   const base = {
     slug: form.slug.trim(),
     characterName: form.characterName.trim(),
+    suitType: form.suitType || null,
     species: form.species.trim(),
     featured: form.featured,
   }
@@ -135,6 +140,7 @@ export function workFormSnapshot(form: WorkBasicsForm) {
     featured: form.featured,
     purpose: form.purpose,
     slug: form.slug.trim(),
+    suitType: form.suitType || null,
     species: form.species.trim(),
   }
   if (form.purpose !== 'adoption') {

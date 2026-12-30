@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { suitLabel } from '~~/shared/schemas/suit-type'
 import {
   deleteWorkResponseSchema,
   managedWorkResponseSchema,
@@ -48,6 +49,7 @@ const {
   pageSize,
   publicationStatus,
   purpose,
+  suitType,
   query,
   resetFilters,
   visibleFrom,
@@ -309,6 +311,7 @@ watch(activeTab, (tab) => {
       <AdminWorkListToolbar
         v-if="activeTab === 'all' && status === 'ready' && works.length > 0"
         v-model:query="query"
+        v-model:suit-type="suitType"
         v-model:purpose="purpose"
         v-model:publication-status="publicationStatus"
         :filters-active="filtersActive"
@@ -357,7 +360,7 @@ watch(activeTab, (tab) => {
                   <NuxtLink :to="`/admin/works/${work.id}`" class="works-table__link">
                     {{ work.characterName }}
                   </NuxtLink>
-                  <small class="works-table__species">{{ work.species }}</small>
+                  <small class="works-table__species">{{ work.species }} · {{ suitLabel(work.suitType, '不展示') }}</small>
                 </span>
               </div>
             </td>
@@ -433,7 +436,7 @@ watch(activeTab, (tab) => {
                   <p class="works-card__name">
                     {{ work.characterName }}
                   </p>
-                  <p class="works-card__row works-card__row--muted">物种：{{ work.species }}</p>
+                  <p class="works-card__row works-card__row--muted">物种：{{ work.species }} · {{ suitLabel(work.suitType, '不展示') }}</p>
                   <p class="works-card__row">
                     {{ WORK_PURPOSE_LABELS[work.purpose] }}
                     <AdminStatusBadge

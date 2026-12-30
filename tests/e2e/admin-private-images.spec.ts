@@ -27,7 +27,7 @@ async function commission(page: Page) {
   expect(completed.status()).toBe(200)
   const ready = (await completed.json()).data.session
   const submitted = await page.request.post(`${publicBaseURL}/api/public/v1/commission-submissions`, {
-    headers, data: { adultConfirmed: true, privacyNoticeAcknowledged: true,
+    headers, data: { suitType: 'fullsuit' as const, adultConfirmed: true, privacyNoticeAcknowledged: true,
       uploadSessionId: ready.uploadSessionId, expectedUploadVersion: ready.version,
       nickname: '虚构图片测试', species: '犬科', phone: { countryCode: '+86', number: `199${String(randomInt(100_000_000)).padStart(8, '0')}` },
       qq: String(randomInt(100_000_000, 1_000_000_000)), heightCm: 170, weightKg: 60.5,

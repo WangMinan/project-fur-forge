@@ -1,3 +1,4 @@
+import type { CommissionContact } from '../../../shared/schemas/commission'
 import {
   createHash,
   randomBytes,
@@ -37,6 +38,7 @@ import {
   insertCommissionUpload,
   listCommissionSubmissionRows,
   updateCommissionSubmissionRow,
+  updateWebsiteContactRow,
 } from '../repository/commission-repository'
 import { safeLog } from '../safe-log'
 import type {
@@ -588,11 +590,11 @@ export function createCommissionSubmission(
         })
         sqlite.prepare(`
           INSERT INTO commission_submissions (
-            id, receipt_code, nickname, species, phone_cipher, phone_index, qq_cipher, qq_index,
+            id, receipt_code, nickname, species, suit_type, phone_cipher, phone_index, qq_cipher, qq_index,
             height_cipher, weight_cipher, design_asset_id, status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
         `).run(
-          submissionId, receiptCode, input.nickname, input.species,
+          submissionId, receiptCode, input.nickname, input.species, input.suitType,
           fields.phone_cipher, fields.phone_index, fields.qq_cipher, fields.qq_index,
           fields.height_cipher, fields.weight_cipher, current.assetId, now, now,
         )
@@ -637,6 +639,7 @@ export function commissionListItem(sqlite: Database.Database, row: CommissionSub
     emailNotificationStatus: row.origin === 'manual' ? 'not_applicable' : commissionEmailSummary(sqlite, row.id),
     nickname: row.nickname,
     species: row.species,
+    suitType: row.suitType,
     status: row.status,
     createdAt: new Date(row.createdAt).toISOString(),
     version: row.version,
@@ -673,6 +676,32 @@ export function getCommissionSubmissionDetail(
       : new Date(row.handledAt).toISOString(),
     designReferencePreviewHref: row.designAssetId === null ? null : `/api/admin/v1/commissions/${row.id}/design-reference`,
   })
+}
+
+export function updateCommissionContact(
+  sqlite: Database.Database, id: string, expectedVersion: number,
+  input: CommissionContact, actorUserId: string, now = Date.now(),
+) {
+  assertCommissionDeletionUnlocked(id)
+  return sqlite.transaction(() => {
+    const current = findCommissionSubmission(sqlite, id)
+    if (!current || current.version !== expectedVersion) {
+      throw new ServiceError(409, 'CONFLICT', 'Resource version is stale.', 'VERSION_CONFLICT')
+    }
+    if (current.origin !== 'website' || (current.suitType && !input.suitType) || (current.species && !input.species)) {
+      throw new ServiceError(400, 'VALIDATION_ERROR', 'Invalid contact update.')
+    }
+    if (current.status === 'pending' && current.qq !== input.qq && hasPendingCommissionForQq(sqlite, input.qq)) {
+      throw new ServiceError(409, 'CONFLICT', 'QQ already has a pending application.', 'COMMISSION_QQ_PENDING')
+    }
+    if (updateWebsiteContactRow(sqlite, id, expectedVersion, input, now) !== 1) {
+      throw new ServiceError(409, 'CONFLICT', 'Resource version is stale.', 'VERSION_CONFLICT')
+    }
+    sqlite.prepare(`INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, result, created_at)
+      VALUES (?, ?, 'COMMISSION_SUBMISSION_UPDATE', 'COMMISSION_SUBMISSION', ?, 'SUCCESS', ?)`)
+      .run(randomUUID(), actorUserId, id, now)
+    return getCommissionSubmissionDetail(sqlite, id)
+  }).immediate()
 }
 
 export function updateCommissionSubmission(

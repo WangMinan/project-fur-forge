@@ -79,6 +79,7 @@ describe('toWorkFieldsPayload', () => {
     })
 
     expect(payload).toEqual({
+      suitType: null,
       adoptionStatus: 'available',
       artist: null,
       characterName: '小鲤',

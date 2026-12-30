@@ -141,7 +141,7 @@ test('submission stays unchanged and admin notifications are authenticated and p
   expect(completed.status()).toBe(200)
   const ready = (await completed.json()).data.session
   const submission = await page.request.post(`${publicBaseURL}/api/public/v1/commission-submissions`, {
-    headers, data: { adultConfirmed: true, privacyNoticeAcknowledged: true,
+    headers, data: { suitType: 'fullsuit' as const, adultConfirmed: true, privacyNoticeAcknowledged: true,
       uploadSessionId: ready.uploadSessionId, expectedUploadVersion: ready.version,
       nickname: '虚构通知测试', species: '小狗', phone: { countryCode: '+86', number: '19900000000' },
       qq: '100001', heightCm: 170, weightKg: 60.5,

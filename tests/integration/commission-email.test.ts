@@ -26,7 +26,7 @@ const ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const TOKEN = 'a'.repeat(43)
 const content = createSyntheticSourcePng(640, 480) as Buffer
 const input = {
-  adultConfirmed: true as const, privacyNoticeAcknowledged: true as const,
+  suitType: 'fullsuit' as const, adultConfirmed: true as const, privacyNoticeAcknowledged: true as const,
   uploadSessionId: ID, expectedUploadVersion: 3,
   nickname: '测试委托', species: '犬科', phone: { countryCode: '+86' as const, number: '19900000000' },
   qq: '100001', heightCm: 170, weightKg: 60.5,
@@ -71,6 +71,9 @@ afterEach(() => { vi.restoreAllMocks(); sqlite.close(); rmSync(directory, { recu
 
 describe('commission email contract', () => {
   it('accepts an omitted or null phone, keeps QQ required and renders missing phone in mail', async () => {
+    for (const suitType of [undefined, null, 'other']) {
+      expect(createCommissionSubmissionRequestSchema.safeParse({ ...input, suitType }).success).toBe(false)
+    }
     const { phone, ...withoutPhone } = input
     expect(createCommissionSubmissionRequestSchema.safeParse(withoutPhone).success).toBe(true)
     expect(createCommissionSubmissionRequestSchema.safeParse({ ...input, phone: null }).success).toBe(true)
@@ -80,6 +83,7 @@ describe('commission email contract', () => {
     expect(sqlite.prepare('SELECT phone_cipher, qq_index FROM commission_submissions').get()).toEqual({ phone_cipher: null, qq_index: commissionPii().index('qq', input.qq) })
     const send = vi.fn().mockResolvedValue(undefined)
     await deliver(send)
+    expect(send.mock.calls[0]![0].text).toContain('兽装类型：全装')
     expect(send.mock.calls[0]![0].text).toContain(`手机号：未填写\nQQ：${input.qq}`)
   })
 

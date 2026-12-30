@@ -39,7 +39,7 @@ const expected = {
 }
 
 const validSubmission = {
-  adultConfirmed: true,
+  suitType: 'fullsuit' as const, adultConfirmed: true,
   uploadSessionId: SESSION_ID,
   expectedUploadVersion: 3,
   nickname: '核心确认申请',

@@ -1,3 +1,4 @@
+import { suitTypeSchema } from './suit-type'
 import { z } from 'zod'
 import { apiSuccessSchema, resourceIdSchema, resourceVersionSchema } from './api'
 import { commissionPhoneSchema, commissionSubmissionListItemDtoSchema, commissionSubmissionStatusSchema } from './commission'
@@ -7,6 +8,7 @@ export const manualCommissionFieldsSchema = z.object({
   nickname: z.string().trim().min(1, '请填写称呼').max(50),
   channel: z.enum(['qq', 'wechat', 'other']),
   channelLabel: optionalText(50),
+  suitType: suitTypeSchema.nullish(),
   species: optionalText(50),
   phone: commissionPhoneSchema.nullable(),
   qq: z.string().trim().regex(/^[1-9]\d{4,11}$/u, 'QQ需为5–12位数字').nullable(),

@@ -1,3 +1,4 @@
+import type { SuitType } from '../../../shared/schemas/suit-type'
 import { getPublicSiteCopy } from './site-copy-repository'
 import { publicWorkAssetSources } from '../recipe/work-public-sources'
 import { assetCompositions } from './work-composition-repository'
@@ -87,6 +88,7 @@ interface PublishedWorkRow {
   purpose: 'commission' | 'adoption' | 'showcase'
   slug: string
   sortOrder: number
+  suitType: SuitType | null
   species: string
   updatedAt: number
   version: number
@@ -164,7 +166,7 @@ function loadPublishedWorks(sqlite: Database.Database) {
       id, version, slug, character_name AS characterName,
       image_composition_version AS imageCompositionVersion, show_adoption_cover_in_detail AS showAdoptionCoverInDetail,
       show_design_sheet_in_detail AS showDesignSheetInDetail, adoption_cover_source AS adoptionCoverSource,
-      species, purpose, adoption_status AS adoptionStatus, artist,
+      species, suit_type AS suitType, purpose, adoption_status AS adoptionStatus, artist,
       COALESCE(show_in_adoptions, adoption_status = 'available', 0) AS showInAdoptions,
       price_amount_minor AS priceAmountMinor,
       price_currency AS priceCurrency,

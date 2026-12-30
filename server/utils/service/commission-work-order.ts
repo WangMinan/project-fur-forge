@@ -1,3 +1,4 @@
+import { suitLabel } from '../../../shared/schemas/suit-type'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import fontkit from '@pdf-lib/fontkit'
@@ -113,6 +114,7 @@ export async function buildCommissionWorkOrderPdf(
   const rows: [string, string][] = [
     ['称呼', detail.nickname],
     ['物种', detail.species ?? '待人工补录'],
+    ['兽装类型', suitLabel(detail.suitType)],
     ['手机号', detail.phone ? `${detail.phone.countryCode} ${detail.phone.number}` : '未填写'],
     ['QQ', detail.qq ?? '未填写'],
     ['身高', detail.heightCm === null ? '未填写' : `${detail.heightCm} cm`],

@@ -1,6 +1,7 @@
 import { publicWorkAssetSources } from '../../server/utils/recipe/work-public-sources'
 import type { ImageCompositions } from '../../shared/schemas/image-composition'
 import { getManagedWork,
+  updateManagedWork,
   createManagedWork,
   replaceManagedAdoptionCover,
   replaceManagedDesignSheet,
@@ -275,6 +276,24 @@ afterEach(() => {
 })
 
 describe('T19/T20 public repository contracts', () => {
+  it('edits suit type on published works without reordering or republishing', async () => {
+    const { workId } = await createPublishedWork({ slug: 'suit-test', purpose: 'commission', featured: false, sortOrder: 0 })
+    const repo = createSqlitePublicSiteRepository(sqlite, MEDIA_BASE_URL)
+    const timestamps = () => sqlite.prepare('SELECT updated_at, published_at FROM works WHERE id = ?').get(workId)
+    const before = timestamps()
+    let work = getManagedWork(sqlite, workId)
+    expect(repo.getWorkBySlug(work.slug)?.work).not.toHaveProperty('suitType')
+    for (const suitType of ['fullsuit', 'partial', null] as const) {
+      work = updateManagedWork(sqlite, work.id, work.version, {
+        slug: work.slug, characterName: work.characterName, species: work.species,
+        purpose: 'commission', featured: false, suitType,
+      })
+      expect(work).toMatchObject({ suitType, publicationStatus: 'published' })
+      expect(repo.getWorkBySlug(work.slug)?.work.suitType).toBe(suitType ?? undefined)
+      expect(timestamps()).toEqual(before)
+    }
+  })
+
   it('returns current-profile published works in manual, filtered and featured order', async () => {
     const second = await createPublishedWork({
       slug: 'second-work',

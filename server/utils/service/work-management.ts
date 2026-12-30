@@ -1,3 +1,4 @@
+import type { SuitType } from '../../../shared/schemas/suit-type'
 import type { ImageCompositions, WorkDisplaySettings } from '../../../shared/schemas/image-composition'
 import { assetCompositions, restoreWorkCompositions } from '../repository/work-composition-repository'
 import { beginCompositionEdit, saveAssetCompositions } from './work-composition'
@@ -72,6 +73,7 @@ interface WorkRow {
   purpose: 'commission' | 'adoption' | 'showcase'
   slug: string
   sortOrder: number
+  suitType: SuitType | null
   species: string
   version: number
 }
@@ -93,7 +95,7 @@ function hasAdoptionArtworkSql(owner: 'work' | 'works') {
 const selectWork = `
   SELECT
     id, version, slug, character_name AS characterName,
-    species, purpose,
+    species, suit_type AS suitType, purpose,
     adoption_status AS adoptionStatus, artist,
     COALESCE(show_in_adoptions, adoption_status = 'available', 0) AS showInAdoptions,
     ${hasAdoptionArtworkSql('works')} AS hasAdoptionArtwork,
@@ -252,7 +254,7 @@ function managedWork(
     version: row.version,
     slug: row.slug,
     characterName: row.characterName,
-    species: row.species,
+    species: row.species, suitType: row.suitType,
     purpose: row.purpose,
     homeAdoptionOrder: row.homeAdoptionOrder,
     sortOrder: row.sortOrder,
@@ -415,7 +417,7 @@ export function listManagedWorks(
     SELECT
       work.id, work.version, work.slug,
       work.character_name AS characterName,
-      work.species, work.purpose,
+      work.species, work.suit_type AS suitType, work.purpose,
       work.adoption_status AS adoptionStatus, work.artist,
       work.price_amount_minor AS priceAmountMinor,
       work.price_currency AS priceCurrency,
@@ -470,7 +472,7 @@ export function listManagedWorks(
       version: row.version,
       slug: row.slug,
       characterName: row.characterName,
-      species: row.species,
+      species: row.species, suitType: row.suitType,
       purpose: row.purpose,
       publicationStatus: row.publicationStatus,
       homeAdoptionOrder: row.homeAdoptionOrder,
@@ -604,15 +606,16 @@ export function createManagedWork(
     sqlite.transaction(() => {
       sqlite.prepare(`
         INSERT INTO works (
-          id, slug, character_name, species, purpose, adoption_status, show_in_adoptions, show_in_home_adoptions, artist,
+          id, slug, character_name, species, suit_type, purpose, adoption_status, show_in_adoptions, show_in_home_adoptions, artist,
           price_amount_minor, price_currency,
           publication_status, sort_order, featured, image_composition_version, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, 0, 1, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, 0, 1, ?, ?)
       `).run(
         id,
         input.slug,
         input.characterName,
         input.species,
+        input.suitType ?? null,
         input.purpose,
         input.purpose === 'adoption' ? input.adoptionStatus : null,
         input.purpose === 'adoption' ? Number(input.showInAdoptions ?? (input.adoptionStatus === 'available')) : null,
@@ -673,7 +676,11 @@ export function updateManagedWork(
       const awaitingArtwork = homeSelection && current.showInHomeAdoptions && !current.hasAdoptionArtwork
       const homeOrder = homeAdoptionOrderFor(sqlite, current, awaitingArtwork ? undefined : homeSelection)
       let showInAdoptions: number | null = null
-      let catalogOnlyEdit = false
+      const sameIdentity = input.purpose === current.purpose && input.slug === current.slug
+        && input.characterName === current.characterName && input.species === current.species
+        && input.featured === Boolean(current.featured)
+      const suitChanged = input.suitType !== undefined && input.suitType !== current.suitType
+      let preserveOrdering = sameIdentity && suitChanged
       if (input.purpose === 'adoption') {
         if (input.showInAdoptions && !current.hasAdoptionArtwork) {
           throw new ServiceError(409, 'CONFLICT', ADOPTION_CATALOG_MEDIA_HINT, 'ADOPTION_CATALOG_MEDIA_REQUIRED')
@@ -682,15 +689,14 @@ export function updateManagedWork(
         const previous = current.adoptionStatus === null ? input.adoptionStatus === 'available' : Boolean(current.showInAdoptions)
         showInAdoptions = Number(input.showInAdoptions ?? (!enteringAdopted && previous))
         // 单独调整展示位置时保留目录的更新时间排序。
-        catalogOnlyEdit = (showInAdoptions !== current.showInAdoptions || homeOrder !== current.homeAdoptionOrder)
-          && input.adoptionStatus === current.adoptionStatus && input.slug === current.slug
-          && input.characterName === current.characterName && input.species === current.species
+        preserveOrdering = (suitChanged || showInAdoptions !== current.showInAdoptions || homeOrder !== current.homeAdoptionOrder)
+          && sameIdentity && input.adoptionStatus === current.adoptionStatus
           && (input.artist === undefined || input.artist === current.artist)
-          && input.priceCnyMinor === current.priceAmountMinor && input.featured === Boolean(current.featured)
+          && input.priceCnyMinor === current.priceAmountMinor
       }
       const result = sqlite.prepare(`
         UPDATE works
-        SET slug = ?, character_name = ?, species = ?, purpose = ?,
+        SET slug = ?, character_name = ?, species = ?, suit_type = ?, purpose = ?,
             adoption_status = ?, show_in_adoptions = ?, home_adoption_order = ?, show_in_home_adoptions = ?, artist = ?,
             price_amount_minor = ?, price_currency = ?,
             sort_order = ?, featured = ?,
@@ -700,6 +706,7 @@ export function updateManagedWork(
         input.slug,
         input.characterName,
         input.species,
+        input.suitType === undefined ? current.suitType : input.suitType,
         input.purpose,
         input.purpose === 'adoption' ? input.adoptionStatus : null,
         showInAdoptions,
@@ -712,7 +719,7 @@ export function updateManagedWork(
           : null,
         sortOrder,
         input.featured ? 1 : 0,
-        Number(catalogOnlyEdit),
+        Number(preserveOrdering),
         now,
         id,
         expectedVersion,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { allSuits, workSuitOptions, type SuitFilter } from '~/utils/suit-options'
 import {
   PUBLICATION_STATUS_VALUES,
   WORK_PURPOSE_VALUES,
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 
 const query = defineModel<string>('query', { required: true })
 const searchField = useTemplateRef<{ focus: () => void }>('searchField')
+const suitType = defineModel<SuitFilter>('suitType', { required: true })
 const purpose = defineModel<WorkPurpose | 'all'>('purpose', { required: true })
 const publicationStatus = defineModel<PublicationStatus | 'all'>('publicationStatus', {
   required: true,
@@ -59,5 +61,9 @@ const publicationOptions = [
       <AdminSelect id="admin-work-publication" v-model="publicationStatus" :options="publicationOptions" />
     </div>
 
+    <div class="admin-list-toolbar__field">
+      <label class="admin-list-toolbar__label" for="admin-work-suit">兽装类型</label>
+      <AdminSelect id="admin-work-suit" v-model="suitType" :options="[allSuits, ...workSuitOptions]" />
+    </div>
   </AdminListToolbar>
 </template>

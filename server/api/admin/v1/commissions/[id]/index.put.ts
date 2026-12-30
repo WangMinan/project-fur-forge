@@ -1,6 +1,7 @@
 import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import {
+  updateCommissionContactRequestSchema,
   updateCommissionSubmissionRequestSchema,
   updateCommissionSubmissionResponseSchema,
 } from '../../../../../../shared/schemas/commission'
@@ -8,7 +9,7 @@ import { createApiError } from '../../../../../utils/api-error'
 import { getDatabase } from '../../../../../utils/database'
 import { adminSessionFor } from '../../../../../utils/route/auth-session'
 import { readAdminJsonBody } from '../../../../../utils/route/request-body'
-import { updateCommissionSubmission, cleanupExpiredCommissionUploads  } from '../../../../../utils/service/commission-management'
+import { updateCommissionContact, updateCommissionSubmission, cleanupExpiredCommissionUploads } from '../../../../../utils/service/commission-management'
 import { updateManualCommission } from '../../../../../utils/service/manual-commission'
 
 import { getMediaStorage } from '../../../../../utils/media-storage'
@@ -22,6 +23,15 @@ export default defineAdminHandler(async (event) => {
     try {
       const data = updateManualCommission(getDatabase().sqlite, adminSessionFor(event).user.id, id.data, raw)
       await cleanupExpiredCommissionUploads({ sqlite: getDatabase().sqlite, storage: getMediaStorage(), dryRun: false }).catch(() => {})
+      return updateCommissionSubmissionResponseSchema.parse({ data })
+    }
+    catch (error) { asSafeApiError(error) }
+  }
+  const edit = updateCommissionContactRequestSchema.safeParse(raw)
+  if (id.success && edit.success) {
+    try {
+      const data = updateCommissionContact(getDatabase().sqlite, id.data, edit.data.expectedVersion,
+        edit.data.contact, adminSessionFor(event).user.id)
       return updateCommissionSubmissionResponseSchema.parse({ data })
     }
     catch (error) { asSafeApiError(error) }

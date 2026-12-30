@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { allSuits, manualSuitOptions, type SuitFilter } from '~/utils/suit-options'
 import { commissionSubmissionListResponseSchema } from '~~/shared/schemas/commission'
 import type {
   CommissionSubmissionListItemDto,
@@ -17,10 +18,11 @@ const route = useRoute()
 const adminApi = useAdminApi()
 const items = ref<CommissionSubmissionListItemDto[]>([])
 const pageStatus = ref<'error' | 'loading' | 'ready'>('loading')
+const suitType = shallowRef<SuitFilter>('all')
 const query = shallowRef('')
 const searchField = useTemplateRef<{ focus: () => void }>('searchField')
 function clearSearch() { query.value = ''; searchField.value?.focus() }
-function resetFilters() { clearSearch(); void navigateTo('/admin/commissions') }
+function resetFilters() { suitType.value = 'all'; clearSearch(); void navigateTo('/admin/commissions') }
 const page = shallowRef(1)
 const pageSize = shallowRef(10)
 const activeStatus = computed<CommissionSubmissionStatus | 'all'>(() => (
@@ -41,7 +43,8 @@ const statusOptions: Array<{ label: string, value: CommissionSubmissionStatus | 
 ]
 
 const filteredItems = computed(() => items.value.filter(item => (
-  includesSearchText(
+  (suitType.value === 'all' || (item.suitType ?? '') === suitType.value)
+  && includesSearchText(
     `${item.nickname} ${item.species ?? ''} ${item.receiptCode}`,
     query.value,
   )
@@ -86,7 +89,7 @@ function removeDeleted(id: string) {
   items.value = items.value.filter(item => item.id !== id)
 }
 
-watch([query, pageSize, activeStatus, source], () => {
+watch([query, suitType, pageSize, activeStatus, source], () => {
   page.value = 1
 })
 watch(pageCount, (count) => {
@@ -108,7 +111,7 @@ onMounted(() => void load())
 
       <AdminListToolbar
         label="查找和筛选委托申请"
-        :filters-active="Boolean(query || activeStatus !== 'all' || source !== 'all')"
+        :filters-active="Boolean(query || suitType !== 'all' || activeStatus !== 'all' || source !== 'all')"
         :result-count="filteredItems.length"
         :total-count="items.length"
         unit="条"
@@ -132,6 +135,10 @@ onMounted(() => void load())
           <label class="admin-list-toolbar__label" for="commission-source">来源</label>
           <AdminSelect id="commission-source" :model-value="source" :options="sourceOptions" @update:model-value="navigateTo(sourceHref($event))" />
         </div>
+        <div class="admin-list-toolbar__field">
+          <label class="admin-list-toolbar__label" for="commission-suit">兽装类型</label>
+          <AdminSelect id="commission-suit" v-model="suitType" :options="[allSuits, ...manualSuitOptions]" />
+        </div>
       </AdminListToolbar>
 
       <div v-if="pageStatus === 'loading'" class="commission-inbox__state" role="status">正在加载申请…</div>
@@ -143,7 +150,7 @@ onMounted(() => void load())
         <div v-if="items.length === 0" class="commission-inbox__state">当前状态下没有申请。</div>
         <div v-else-if="filteredItems.length === 0" class="commission-inbox__state">
           <p>没有符合条件的申请。</p>
-          <AdminAction @click="clearSearch">清除查找</AdminAction>
+          <AdminAction @click="resetFilters">清除查找与筛选</AdminAction>
         </div>
         <AdminCommissionListTable v-else :items="visibleItems" @deleted="removeDeleted" />
         <AdminPagination

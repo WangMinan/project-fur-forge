@@ -67,7 +67,7 @@ describe('commission privacy at rest', () => {
   it('migrates in place, scrubs active pages, preserves lookup and restores encrypted backups', async () => {
     await legacy()
     const result = await migrateDatabase(file)
-    expect(result.applied).toBe(1)
+    expect(result.applied).toBe(2)
     expect(readFileSync(result.backupFile!).includes(secret.otherContact)).toBe(true)
     const backup = resolve(directory, 'after.db')
     const restored = resolve(directory, 'restored.db')

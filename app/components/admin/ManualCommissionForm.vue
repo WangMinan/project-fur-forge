@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { manualSuitOptions } from '~/utils/suit-options'
 import type { CommissionSubmissionDetailDto } from '~~/shared/types/contracts'
 import { useManualCommission } from '~/composables/useManualCommission'
 
@@ -71,6 +72,10 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             <label class="field__label" for="manual-channel-label">渠道名称 <span aria-hidden="true">*</span></label>
             <input id="manual-channel-label" v-model="draft.channelLabel" class="field__input" :disabled="locked" maxlength="50" :aria-invalid="Boolean(errors.channelLabel)" aria-describedby="manual-channel-error" @blur="validate('channelLabel')">
             <p v-if="errors.channelLabel" id="manual-channel-error" class="field__error">{{ errors.channelLabel }}</p>
+          </div>
+          <div class="field field--wide">
+            <label class="field__label" for="manual-suit">兽装类型</label>
+            <AdminSelect id="manual-suit" v-model="draft.suitType" :options="manualSuitOptions" :disabled="locked" />
           </div>
           <div v-for="field in inputs" :key="field.key" class="field" :class="{ 'field--wide': field.key === 'otherContact' }">
             <label class="field__label" :for="`manual-${field.key}`">{{ field.label }} <span v-if="'required' in field" aria-hidden="true">*</span></label>
