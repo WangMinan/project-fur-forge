@@ -146,6 +146,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=release-image
 
       - name: Generate ephemeral commission keys for deployment smoke
+        id: smoke_keys
         run: |
           for key in PII_ENCRYPTION_KEY PII_INDEX_KEY; do
             value="$(openssl rand -base64 32)"
@@ -415,7 +416,7 @@ jobs:
             http://127.0.0.1/api/auth/logout)" = "200"
 
       - name: Clean deployment smoke resources
-        if: always()
+        if: always() && steps.smoke_keys.outcome == 'success'
         env:
           APP_IMAGE_REF: project-fur-forge:quality
           DATABASE_FILE: /app/data/studio.db
