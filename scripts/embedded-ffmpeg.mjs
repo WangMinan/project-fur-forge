@@ -4,8 +4,23 @@ import {
   createReadStream,
   existsSync,
 } from 'node:fs'
-import { isAbsolute } from 'node:path'
-import ffmpegPath from 'ffmpeg-static'
+import { isAbsolute, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+
+// Resolve from the provider package so pnpm selects its pinned native dependency.
+export function embeddedFfmpegPath() {
+  const provider = '@seydx/node-av-ffmpeg-lgpl'
+  // Nitro rewrites import.meta.url in inlined modules. The application root
+  // contains the production dependencies in both Compose and local runs.
+  const fromApp = createRequire(resolve('package.json'))
+  const fromPackage = createRequire(fromApp.resolve(provider + '/package.json'))
+  const musl = process.platform === 'linux' && !process.report.getReport().header.glibcVersionRuntime
+  const platform = [process.platform, process.arch, ...(musl ? ['musl'] : [])].join('-')
+  const binary = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+  return fromPackage.resolve([provider + '-' + platform, binary].join('/'))
+}
+
+const ffmpegPath = embeddedFfmpegPath()
 
 export const OSS_IMAGE_PROCESSING_MAX_BYTES = 20_000_000
 
@@ -27,20 +42,6 @@ function inputCodec(content) {
   throw new Error('Embedded FFmpeg input is not a supported image Buffer.')
 }
 
-function embeddedEnvironment() {
-  const environment = {
-    ...process.env,
-  }
-
-  for (const name of Object.keys(environment)) {
-    if (name.toLowerCase() === 'path') {
-      delete environment[name]
-    }
-  }
-
-  return environment
-}
-
 const MAX_OUTPUT_BYTES = 30_000_000
 const MAX_ERROR_BYTES = 1_000_000
 const FFMPEG_TIMEOUT_MS = 120_000
@@ -51,7 +52,7 @@ function requireEmbeddedFfmpeg() {
     || !isAbsolute(ffmpegPath)
     || !existsSync(ffmpegPath)
   ) {
-    throw new Error('The ffmpeg-static binary is unavailable.')
+    throw new Error('The @seydx/node-av-ffmpeg-lgpl binary is unavailable.')
   }
   return ffmpegPath
 }
@@ -73,8 +74,11 @@ function runEmbeddedFfmpeg(arguments_, options = {}) {
     let timedOut = false
     let settled = false
 
-    const child = spawn(binaryPath, arguments_, {
-      env: embeddedEnvironment(),
+    const args = options.input
+      ? ['-protocol_whitelist', 'pipe', '-threads', '1', '-filter_threads', '1', ...arguments_]
+      : arguments_
+    const child = spawn(binaryPath, args, {
+      env: {},
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     })
@@ -88,7 +92,7 @@ function runEmbeddedFfmpeg(arguments_, options = {}) {
     }
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill()
+      child.kill('SIGKILL')
     }, options.timeout ?? FFMPEG_TIMEOUT_MS)
 
     child.stdout.on('data', (chunk) => {
@@ -98,7 +102,7 @@ function runEmbeddedFfmpeg(arguments_, options = {}) {
       stdoutBytes += chunk.length
       if (stdoutBytes > (options.maxBuffer ?? MAX_OUTPUT_BYTES)) {
         outputOverflow = true
-        child.kill()
+        child.kill('SIGKILL')
         return
       }
       stdout.push(chunk)
@@ -162,7 +166,7 @@ function embeddedBinaryIdentity() {
     runEmbeddedFfmpeg(['-version']),
     hashEmbeddedBinary(),
   ]).then(([result, sha256]) => ({
-    provider: 'ffmpeg-static',
+    provider: '@seydx/node-av-ffmpeg-lgpl',
     version: result.stdout.toString('utf8').split(/\r?\n/u)[0],
     sha256,
     usedPathLookup: false,
@@ -431,4 +435,20 @@ export async function inspectImageDimensions(content) {
     // showinfo runs after FFmpeg's autorotation, matching the browser declaration.
     orientation: 1,
   }
+}
+
+export const QR_DECODE_SIZE = 512
+
+export async function decodeQrRgba(content) {
+  const size = QR_DECODE_SIZE
+  const maxBuffer = size * size * 4
+  const { stdout } = await runEmbeddedFfmpeg([
+    '-hide_banner', '-loglevel', 'error',
+    '-f', 'image2pipe', '-c:v', inputCodec(content), '-i', 'pipe:0',
+    '-vf', `scale=${size}:${size}:flags=neighbor`,
+    '-frames:v', '1', '-threads', '1', '-pix_fmt', 'rgba',
+    '-f', 'rawvideo', 'pipe:1',
+  ], { input: content, maxBuffer, timeout: 10_000 })
+  if (stdout.length !== maxBuffer) throw embeddedFfmpegError('InvalidRgbaSize')
+  return stdout
 }

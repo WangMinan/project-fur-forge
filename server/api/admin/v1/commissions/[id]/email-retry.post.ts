@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import { commissionEmailResponseSchema, retryCommissionEmailSchema } from '../../../../../../shared/schemas/commission-email'
 import { createApiError } from '../../../../../utils/api-error'
@@ -6,7 +7,7 @@ import { readAdminJsonBody } from '../../../../../utils/route/request-body'
 import { requestCommissionEmailRetry } from '../../../../../utils/service/commission-email'
 import { asSafeApiError } from '../../../../../utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   setResponseHeader(event, 'cache-control', 'no-store')
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = retryCommissionEmailSchema.safeParse(await readAdminJsonBody(event))

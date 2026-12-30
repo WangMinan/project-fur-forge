@@ -1,3 +1,4 @@
+import { securityPath } from '../utils/route/security-path'
 const retiredPrefixes = [
   '/admin/returns',
   '/admin/updates',
@@ -6,7 +7,10 @@ const retiredPrefixes = [
 ] as const
 
 export default defineEventHandler((event) => {
-  const pathname = getRequestURL(event).pathname
+  const pathname = securityPath(event)
+  if (pathname === null) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid request path' })
+  }
 
   if (retiredPrefixes.some(prefix => (
     pathname === prefix || pathname.startsWith(`${prefix}/`)

@@ -17,8 +17,6 @@ interface AdminUserRow {
   username: string
   passwordHash: string
   sessionVersion: number
-  failedLoginCount: number
-  lockedUntil: number | null
   active: number
   version: number
 }
@@ -29,8 +27,6 @@ const selectAdmin = `
     username,
     password_hash AS passwordHash,
     session_version AS sessionVersion,
-    failed_login_count AS failedLoginCount,
-    locked_until AS lockedUntil,
     active,
     version
   FROM users
@@ -102,65 +98,62 @@ export async function initializeAdmin(
   }
 }
 
+// One admin, one app process. A failed login must never lock out other
+// networks. Only digests are held here, with a bounded lifetime and capacity.
+const failures = new Map<string, { count: number, until: number }>()
+const MAX_LOGIN_SOURCES = 4096
+
+export function resetLoginFailuresForTesting() {
+  failures.clear()
+}
+
+function currentFailures(source: string, now: number) {
+  const entry = failures.get(source)
+  if (entry && entry.until > now) return entry.count
+  failures.delete(source)
+  return 0
+}
+
+function recordFailure(source: string, now: number) {
+  const count = currentFailures(source, now) + 1
+  failures.delete(source)
+  if (failures.size >= MAX_LOGIN_SOURCES) failures.delete(failures.keys().next().value!)
+  failures.set(source, { count, until: now + LOGIN_LOCK_MS })
+  if (count === LOGIN_FAILURE_LIMIT) {
+    safeLog('warn', 'Login source temporarily blocked.', { event: 'LOGIN_SOURCE_BLOCKED' })
+  }
+}
+
 export async function authenticateAdmin(
   sqlite: Database.Database,
   input: {
     username: string
     password: string
+    sourceDigest: string
     now?: number
   },
 ) {
   const username = input.username.trim()
+  const source = input.sourceDigest
   const now = input.now ?? Date.now()
+  if (currentFailures(source, now) >= LOGIN_FAILURE_LIMIT) return null
+
   const user = sqlite.prepare(`${selectAdmin} WHERE username = ?`)
     .get(username) as AdminUserRow | undefined
 
-  if (!user) {
-    await burnPasswordCheck(input.password)
-    logAuthEvent('LOGIN_FAILED', username)
-    return null
-  }
-
-  const passwordMatches = await verifyAdminPassword(
-    user.passwordHash,
-    input.password,
-  )
+  if (!user) await burnPasswordCheck(input.password)
+  const passwordMatches = user && await verifyAdminPassword(user.passwordHash, input.password)
   const finalized = sqlite.transaction(() => {
-    const current = sqlite.prepare(`${selectAdmin} WHERE id = ?`)
-      .get(user.id) as AdminUserRow | undefined
-    const locked = current?.lockedUntil !== null
-      && current?.lockedUntil !== undefined
-      && current.lockedUntil > now
-
-    if (
-      !current
-      || !current.active
-      || locked
-      || current.passwordHash !== user.passwordHash
-      || !passwordMatches
-    ) {
-      if (current?.active && !locked) {
-        const previousFailures = current.lockedUntil !== null
-          && current.lockedUntil <= now
-          ? 0
-          : current.failedLoginCount
-        const failedLoginCount = previousFailures + 1
-        const lockedUntil = failedLoginCount >= LOGIN_FAILURE_LIMIT
-          ? now + LOGIN_LOCK_MS
-          : null
-
-        sqlite.prepare(`
-          UPDATE users
-          SET
-            failed_login_count = ?,
-            locked_until = ?,
-            updated_at = ?
-          WHERE id = ?
-        `).run(failedLoginCount, lockedUntil, now, current.id)
-      }
-
+    // Recheck after the async derivation, including concurrent failures and password changes.
+    if (currentFailures(source, now) >= LOGIN_FAILURE_LIMIT) return null
+    if (!user || !passwordMatches) {
+      recordFailure(source, now)
       return null
     }
+    const current = sqlite.prepare(`${selectAdmin} WHERE id = ?`)
+      .get(user.id) as AdminUserRow | undefined
+    if (!current?.active || current.passwordHash !== user.passwordHash) return null
+    failures.delete(source)
 
     sqlite.prepare(`
       UPDATE users

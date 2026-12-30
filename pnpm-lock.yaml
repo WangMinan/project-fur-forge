@@ -36,6 +36,9 @@ importers:
       '@pdf-lib/fontkit':
         specifier: ^1.1.1
         version: 1.1.1
+      '@seydx/node-av-ffmpeg-lgpl':
+        specifier: 7.1.0
+        version: 7.1.0
       ali-oss:
         specifier: 6.23.0
         version: 6.23.0(supports-color@10.2.2)
@@ -48,9 +51,6 @@ importers:
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.4(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(better-sqlite3@13.2.0)
-      ffmpeg-static:
-        specifier: 5.3.0
-        version: 5.3.0(supports-color@10.2.2)
       h3:
         specifier: 1.15.11
         version: 1.15.11
@@ -401,10 +401,6 @@ packages:
 
   '@darabonba/typescript@1.0.7':
     resolution: {integrity: sha512-HjWbfswEMY0LsXFCpHwD9BL0OFCHsqS4EWZmgjwetTKfaV+dLugQtNwtwinqCkgwPMpGw/susjiGmrXMh9PT8w==}
-
-  '@derhuerst/http-basic@8.2.4':
-    resolution: {integrity: sha512-F9rL9k9Xjf5blCz8HsJRO4diy111cayL2vkY2XE4r4t3n0yPXVYy3KD3nJ1qbrSn9743UWSXH4IwuCa/HWlGFw==}
-    engines: {node: '>=6.0.0'}
 
   '@devframes/hub-ui-onboard@1.4.0':
     resolution: {integrity: sha512-VQ//F58HTu1hlbYlYhw82ozjZxfCp3aunegnzTwpgla00Y/jyNDvckHMIlMf+Ynw3B2kLvSXaumjfEC6Iv88DA==}
@@ -1911,6 +1907,62 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@seydx/node-av-ffmpeg-lgpl-darwin-arm64@7.1.0':
+    resolution: {integrity: sha512-Op798hj5pnCb8IZA3qCMwDElJRK3fzLWLBdGlvhs/IEBWn0hJukLtKJN28gKhQLMxWqXeL2RvIoaFbQu++0ZdQ==}
+    engines: {node: '>=22.18.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@seydx/node-av-ffmpeg-lgpl-darwin-x64@7.1.0':
+    resolution: {integrity: sha512-NfwGIwSuvL/qZUkDBx6t8BcekJFUoXsPtYTP7V6x9Pv8NyDZm3JMn4N1XTvSNn9qDPxSM3ZsakZwI+7h4fZEGw==}
+    engines: {node: '>=22.18.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-arm64-musl@7.1.0':
+    resolution: {integrity: sha512-9AC1oTfBJpC8PJBUqCGXyloPk1bwgwTRSmGX8gkpcnHGeqMt4XGm/yq3YVvWxSj2bvvZdCA+ZZHWcLwIXOV4YA==}
+    engines: {node: '>=22.18.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-arm64@7.1.0':
+    resolution: {integrity: sha512-I6X1S20a/LRB1+0Zqs9+f29YjW4YVTeX4AeHSMc3gd4hRgRKV5Bxks/Q069vhkL01m+Cj6mbA44Nr9uScVhcEg==}
+    engines: {node: '>=22.18.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-x64-musl@7.1.0':
+    resolution: {integrity: sha512-FS+Kk+oeeD1nnpok9/7fol2C1sy7KxwvCcitHvm9vIlIH9Gm+QrLZzI5L4tRoKIGXFMv4GjHMAn0wgas1dg17Q==}
+    engines: {node: '>=22.18.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-x64@7.1.0':
+    resolution: {integrity: sha512-QKVhkPLZ6wnu6Qx6gwxGK2irP5gL8TS3La/AtOGvJiS9M+w0QkNz9QK6siZNI/vdHXedHeyYl3ukpM7HUCZ7Yg==}
+    engines: {node: '>=22.18.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@seydx/node-av-ffmpeg-lgpl-win32-arm64@7.1.0':
+    resolution: {integrity: sha512-Ep4DLZv2nOW08d/6VkXqNWn1MeRYh7U2QtBIZOT4hUmHmS3U5CnP1XcWCFbPdQ10EkbKZD+86opMBjqHJi5RYA==}
+    engines: {node: '>=22.18.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@seydx/node-av-ffmpeg-lgpl-win32-x64@7.1.0':
+    resolution: {integrity: sha512-6lhB3VGRYxDd8kodIW6wDeNtaSwp9FyDYLXqYDWjSNVaCeSWYETYrHgwOuhXvQ6TRR5ioyDwhAgThKQWHXQnkQ==}
+    engines: {node: '>=22.18.0'}
+    cpu: [x64]
+    os: [win32]
+
+  '@seydx/node-av-ffmpeg-lgpl@7.1.0':
+    resolution: {integrity: sha512-gFqY/If64jjLspi2GG0dswLHElcteZNeXw0G8lDtB5jZ0ZCazUaqMCjrfqzfrQVb4qEzpozmE+7BEfsUEYimQA==}
+    engines: {node: '>=22.18.0'}
+
   '@sindresorhus/base62@1.0.0':
     resolution: {integrity: sha512-TeheYy0ILzBEI/CO55CP6zJCSdSWeRtGnHy8U8dWSUH4I68iqTsy7HkMktR4xakThc9jotkPQUXT4ITdbV7cHA==}
     engines: {node: '>=18'}
@@ -1952,9 +2004,6 @@ packages:
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
-
-  '@types/node@10.17.60':
-    resolution: {integrity: sha512-F0KIgDJfy2nA3zMLmWGKxcH2ZVEtCZXHHdOQs2gSaQ27+lNeEfGxzkIw90aXswATX7AZ33tahPbzy6KAfUreVw==}
 
   '@types/node@12.20.55':
     resolution: {integrity: sha512-J8xLz7q2OFulZ2cyGTLE1TbbZcjpno7FaN6zdJNrgAdrJ+DZzh/uFR6YrTb4C+nXakvud8Q4+rbhoIWlYQbUFQ==}
@@ -2673,9 +2722,6 @@ packages:
     resolution: {integrity: sha512-52UPzAJDZgxaNsYK4kvmov1kVaAfPc+OU2j0OSUZWbdWMuJd7Axi94XWSfSuafMd7K9avhsEnU6W6rXJdAd+Ug==}
     engines: {node: '>=18'}
 
-  caseless@0.12.0:
-    resolution: {integrity: sha512-4tYFyifaFfGacoiObjJegolkwSU4xQNGbVgUiNYVUxbQ2x2lUsFvY4hVgVzGiIe6WLOPqycWXA40l+PWsxthUw==}
-
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
@@ -2736,10 +2782,6 @@ packages:
   compress-commons@7.0.1:
     resolution: {integrity: sha512-g0S8KAD8qf4+V//pr3BfB1aBnARLXNz2Gx+jmHU0LEriUuoQUOPOulVquHKTJ8+EAIIO7fhseNDr9wK5Q9FKBQ==}
     engines: {node: '>=18'}
-
-  concat-stream@2.0.0:
-    resolution: {integrity: sha512-MWufYdFw53ccGjCA+Ol7XJYpAlW6/prSMzuPOTRnJGcGzuhLn4Scrz7qf6o8bROZ514ltazcIFJZevcfbo0x7A==}
-    engines: {'0': node >= 6.0}
 
   confbox@0.1.8:
     resolution: {integrity: sha512-RMtmw0iFkeR4YV+fUOSucriAQNb9g8zFR52MWCtl+cCZOFRNL6zeB395vPzFhEjjn4fMxXudmELnl/KF/WrK6w==}
@@ -3090,10 +3132,6 @@ packages:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
 
-  env-paths@2.2.1:
-    resolution: {integrity: sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A==}
-    engines: {node: '>=6'}
-
   error-stack-parser-es@1.0.5:
     resolution: {integrity: sha512-5qucVt2XcuGMcEGgWI7i+yZpmpByQ8J1lHhcL7PwqCwu9FPP3VUXzT4ltHe5i2z9dePwEHcDVOAfSnHsOlCXRA==}
 
@@ -3378,10 +3416,6 @@ packages:
   fetchdts@0.2.0:
     resolution: {integrity: sha512-PJb4ZTGT2/wK78RmVrxZITStWabhZlKBsL52VOgq+c7clEkdHdEB+0rtzrXCbZJqeYJj+IwNWYqB5/G6vouA6A==}
 
-  ffmpeg-static@5.3.0:
-    resolution: {integrity: sha512-H+K6sW6TiIX6VGend0KQwthe+kaceeH/luE8dIZyOP35ik7ahYojDuqlTV1bOrtEwl01sy2HFNGQfi5IDJvotg==}
-    engines: {node: '>=16'}
-
   file-entry-cache@11.1.5:
     resolution: {integrity: sha512-+PFTHITI08JIGhnNpGNI8T8inUpgZfk3GNEqfT9R2zZV2iFXg3CvqzSl/uEhs7TSGujYRELEANyDvS8Fj7+S7Q==}
 
@@ -3584,9 +3618,6 @@ packages:
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
-
-  http-response-object@3.0.2:
-    resolution: {integrity: sha512-bqX0XTF6fnXSQcEJ2Iuyr75yVakyjIDCqroJQ/aHfSdlM743Cwqoi2nDYMzLGWUcuTWGWy8AAvOKXTfiv6q9RA==}
 
   http-shutdown@1.2.2:
     resolution: {integrity: sha512-S9wWkJ/VSY9/k4qcjG318bqJNruzE4HySUhFYknwmu6LBP97KLLfwNf+n4V1BHurvFNkSKLFnK/RsuUnRTf9Vw==}
@@ -4341,9 +4372,6 @@ packages:
   pako@1.0.6:
     resolution: {integrity: sha512-lQe48YPsMJAig+yngZ87Lus+NF+3mtu7DVOBu6b/gHO1YpKwIj5AWjZ/TOS7i46HD/UixzWb1zeWDZfGZ3iYcg==}
 
-  parse-cache-control@1.0.1:
-    resolution: {integrity: sha512-60zvsJReQPX5/QP0Kzfd/VrpjScIQ7SHBW6bFCYfEP+fp0Eppr1SHhIO5nd1PjZtvclzSzES9D/p5nFJurwfWg==}
-
   parse-imports-exports@0.2.4:
     resolution: {integrity: sha512-4s6vd6dx1AotCx/RCI2m7t7GCh5bDRUtGNvRfHSP2wbBQdMi67pPe7mtzmgwcaQ8VKK/6IB7Glfyu3qdZJPybQ==}
 
@@ -4462,10 +4490,6 @@ packages:
     resolution: {integrity: sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==}
     engines: {node: '>= 0.6.0'}
 
-  progress@2.0.3:
-    resolution: {integrity: sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA==}
-    engines: {node: '>=0.4.0'}
-
   pump@3.0.4:
     resolution: {integrity: sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA==}
 
@@ -4506,10 +4530,6 @@ packages:
 
   readable-stream@2.3.8:
     resolution: {integrity: sha512-8p0AUk4XODgIewSi0l8Epjs+EVnWiK7NoDIEGU0HhE7+ZyY8D1IMY7odu5lRrFXGg71L15KG8QrPmum45RTtdA==}
-
-  readable-stream@3.6.2:
-    resolution: {integrity: sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA==}
-    engines: {node: '>= 6'}
 
   readable-stream@4.8.0:
     resolution: {integrity: sha512-2jhTTU3Eilp/2DMT71gbcoqC35eQHasMJH0RHkYxwlxIv3+FR6Y5xAFZIwEGLxKkjZYEFlsiMNIdwUqjK2lLHQ==}
@@ -4822,9 +4842,6 @@ packages:
   string_decoder@1.1.1:
     resolution: {integrity: sha512-n/ShnvDi6FHbbVfviro+WojiFzv+s8MPMHBczVePfUpDJLwoLT0ht1l4YwBCbi8pJAveEEdnkHyPyTP/mzRfwg==}
 
-  string_decoder@1.3.0:
-    resolution: {integrity: sha512-hkRX8U1WjJFd8LsDJ2yQ/wWWxaopEsABU1XfkM8A+j0+85JAGppt16cr1Whg6KIbb4okU6Mql6BOj+uup/wKeA==}
-
   string_decoder@1.4.0:
     resolution: {integrity: sha512-r8azg21Y67ckRmeG0hHol5CeDXMs4ZFkFT6eXMO39hX7khvJcopBcYTCeWZ0rQXkMoPh8lVdbjmsOMGL8krxRQ==}
 
@@ -4976,9 +4993,6 @@ packages:
   type-fest@5.10.0:
     resolution: {integrity: sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA==}
     engines: {node: '>=20'}
-
-  typedarray@0.0.6:
-    resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
 
   typescript@6.0.3:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
@@ -6097,13 +6111,6 @@ snapshots:
       - bufferutil
       - supports-color
       - utf-8-validate
-
-  '@derhuerst/http-basic@8.2.4':
-    dependencies:
-      caseless: 0.12.0
-      concat-stream: 2.0.0
-      http-response-object: 3.0.2
-      parse-cache-control: 1.0.1
 
   '@devframes/hub-ui-onboard@1.4.0':
     dependencies:
@@ -7758,6 +7765,41 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.68.9':
     optional: true
 
+  '@seydx/node-av-ffmpeg-lgpl-darwin-arm64@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl-darwin-x64@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-arm64-musl@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-arm64@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-x64-musl@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl-linux-x64@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl-win32-arm64@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl-win32-x64@7.1.0':
+    optional: true
+
+  '@seydx/node-av-ffmpeg-lgpl@7.1.0':
+    optionalDependencies:
+      '@seydx/node-av-ffmpeg-lgpl-darwin-arm64': 7.1.0
+      '@seydx/node-av-ffmpeg-lgpl-darwin-x64': 7.1.0
+      '@seydx/node-av-ffmpeg-lgpl-linux-arm64': 7.1.0
+      '@seydx/node-av-ffmpeg-lgpl-linux-arm64-musl': 7.1.0
+      '@seydx/node-av-ffmpeg-lgpl-linux-x64': 7.1.0
+      '@seydx/node-av-ffmpeg-lgpl-linux-x64-musl': 7.1.0
+      '@seydx/node-av-ffmpeg-lgpl-win32-arm64': 7.1.0
+      '@seydx/node-av-ffmpeg-lgpl-win32-x64': 7.1.0
+
   '@sindresorhus/base62@1.0.0': {}
 
   '@sindresorhus/is@7.2.0': {}
@@ -7794,8 +7836,6 @@ snapshots:
   '@types/estree@1.0.11': {}
 
   '@types/json-schema@7.0.15': {}
-
-  '@types/node@10.17.60': {}
 
   '@types/node@12.20.55': {}
 
@@ -8601,8 +8641,6 @@ snapshots:
 
   case-anything@3.1.7: {}
 
-  caseless@0.12.0: {}
-
   chai@6.3.0: {}
 
   change-case@5.4.4: {}
@@ -8653,13 +8691,6 @@ snapshots:
       is-stream: 4.0.1
       normalize-path: 3.0.0
       readable-stream: 4.8.0
-
-  concat-stream@2.0.0:
-    dependencies:
-      buffer-from: 1.1.2
-      inherits: 2.0.4
-      readable-stream: 3.6.2
-      typedarray: 0.0.6
 
   confbox@0.1.8: {}
 
@@ -8849,8 +8880,6 @@ snapshots:
   entities@4.5.0: {}
 
   entities@7.0.1: {}
-
-  env-paths@2.2.1: {}
 
   error-stack-parser-es@1.0.5: {}
 
@@ -9229,15 +9258,6 @@ snapshots:
 
   fetchdts@0.2.0: {}
 
-  ffmpeg-static@5.3.0(supports-color@10.2.2):
-    dependencies:
-      '@derhuerst/http-basic': 8.2.4
-      env-paths: 2.2.1
-      https-proxy-agent: 5.0.1(supports-color@10.2.2)
-      progress: 2.0.3
-    transitivePeerDependencies:
-      - supports-color
-
   file-entry-cache@11.1.5:
     dependencies:
       flat-cache: 6.1.23
@@ -9426,10 +9446,6 @@ snapshots:
       setprototypeof: 1.2.0
       statuses: 2.0.2
       toidentifier: 1.0.1
-
-  http-response-object@3.0.2:
-    dependencies:
-      '@types/node': 10.17.60
 
   http-shutdown@1.2.2: {}
 
@@ -10396,8 +10412,6 @@ snapshots:
 
   pako@1.0.6: {}
 
-  parse-cache-control@1.0.1: {}
-
   parse-imports-exports@0.2.4:
     dependencies:
       parse-statements: 1.0.11
@@ -10494,8 +10508,6 @@ snapshots:
 
   process@0.11.10: {}
 
-  progress@2.0.3: {}
-
   pump@3.0.4:
     dependencies:
       end-of-stream: 1.4.5
@@ -10537,12 +10549,6 @@ snapshots:
       process-nextick-args: 2.0.1
       safe-buffer: 5.1.2
       string_decoder: 1.1.1
-      util-deprecate: 1.0.2
-
-  readable-stream@3.6.2:
-    dependencies:
-      inherits: 2.0.4
-      string_decoder: 1.3.0
       util-deprecate: 1.0.2
 
   readable-stream@4.8.0:
@@ -10886,10 +10892,6 @@ snapshots:
     dependencies:
       safe-buffer: 5.1.2
 
-  string_decoder@1.3.0:
-    dependencies:
-      safe-buffer: 5.2.1
-
   string_decoder@1.4.0:
     dependencies:
       safe-buffer: 5.2.1
@@ -11028,8 +11030,6 @@ snapshots:
   type-fest@5.10.0:
     dependencies:
       tagged-tag: 1.0.0
-
-  typedarray@0.0.6: {}
 
   typescript@6.0.3: {}
 

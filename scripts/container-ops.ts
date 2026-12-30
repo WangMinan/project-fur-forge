@@ -18,6 +18,7 @@ const COMMANDS = [
   'restore-verify',
   'preflight',
   'cleanup-expired-uploads',
+  'cleanup-commission-uploads',
   'commission-retention',
   'reconcile-site-display',
   'upgrade-site-display-v2',
@@ -172,6 +173,11 @@ async function run() {
         dryRun: values['dry-run'] !== false,
         limit: values.limit ? Number(values.limit) : undefined,
       })
+    }
+
+    case 'cleanup-commission-uploads': {
+      const { runCommissionCleanup } = await import('./commission-upload-cleanup-cli')
+      return await runCommissionCleanup(argv())
     }
 
     case 'commission-retention': {

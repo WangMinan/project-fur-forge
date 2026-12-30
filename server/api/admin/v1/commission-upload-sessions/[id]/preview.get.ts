@@ -1,10 +1,11 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import { getDatabase } from '../../../../../utils/database'
 import { getMediaStorage } from '../../../../../utils/media-storage'
 import { adminSessionFor } from '../../../../../utils/route/auth-session'
 import { asSafeApiError, ServiceError } from '../../../../../utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   try {
     const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
     if (!id.success) throw new ServiceError(400, 'VALIDATION_ERROR', 'Request is invalid.')

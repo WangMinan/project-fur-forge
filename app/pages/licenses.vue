@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import lgplText from '~/assets/licenses/lgpl-3.0.txt?raw'
 import gplText from '~/assets/licenses/gpl-3.0.txt?raw'
 import generatedSummary from '~/assets/licenses/third-party-summary.json'
 const { t } = usePublicI18n()
@@ -77,7 +78,7 @@ const documentMeta = computed(() => t('licenses.meta', { assets: assets.length, 
             {{ t('ui.ffmpegNotice') }}
           </p>
           <p class="license-entry__note">
-            {{ t('licenses.ffmpegSource', { name: ffmpegPackage?.name ?? '', version: ffmpegPackage?.version ?? '' }) }} <a href="https://github.com/FFmpeg/FFmpeg/tree/n7.0.2" target="_blank" rel="noopener noreferrer">{{ t('licenses.repository') }}</a>{{ t('licenses.ffmpegUpdate') }}
+            {{ t('licenses.ffmpegSource', { name: ffmpegPackage?.name ?? '', version: ffmpegPackage?.version ?? '' }) }} <a href="https://github.com/seydx/jellyfin-ffmpeg/tree/d26763eda803e202eaca79ff5e96cdb2de75bd27" target="_blank" rel="noopener noreferrer">{{ t('licenses.repository') }}</a>{{ t('licenses.ffmpegUpdate') }}
           </p>
 
           <!-- 原生 details：无 JavaScript 可用、键盘可达，不需要自制折叠组件。 -->
@@ -85,6 +86,7 @@ const documentMeta = computed(() => t('licenses.meta', { assets: assets.length, 
             <summary class="license-full__summary">
               {{ t('ui.gplFull') }}
             </summary>
+            <pre class="license-full__text">{{ lgplText }}</pre>
             <pre class="license-full__text">{{ gplText }}</pre>
           </details>
         </section>

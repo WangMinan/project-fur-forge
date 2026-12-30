@@ -1,11 +1,9 @@
-import { spawn } from 'node:child_process'
 import type Database from 'better-sqlite3'
-import ffmpegPath from 'ffmpeg-static'
+import { decodeQrRgba, QR_DECODE_SIZE } from '../../../scripts/embedded-ffmpeg.mjs'
 import jsQR from 'jsqr'
 import { getMediaStorage } from '../media-storage'
 import { safeLog } from '../safe-log'
 
-const DECODE_SIZE = 512
 const QQ_SHORT_LINK_PATH = /^\/q\/[A-Za-z0-9]{4,64}$/u
 
 export function normalizeContactQrLink(value: string | null | undefined) {
@@ -31,43 +29,13 @@ export function normalizeContactQrLink(value: string | null | undefined) {
   }
 }
 
-function toRgba(input: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    if (!ffmpegPath) {
-      reject(new Error('ffmpeg-static is unavailable'))
-      return
-    }
-    const process = spawn(ffmpegPath, [
-      '-hide_banner', '-loglevel', 'error',
-      '-i', 'pipe:0',
-      '-vf', `scale=${DECODE_SIZE}:${DECODE_SIZE}:flags=neighbor`,
-      '-frames:v', '1',
-      '-pix_fmt', 'rgba',
-      '-f', 'rawvideo', 'pipe:1',
-    ])
-    const chunks: Buffer[] = []
-    process.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
-    process.stderr.resume()
-    process.on('error', reject)
-    process.on('close', (code) => {
-      if (code !== 0) {
-        reject(new Error(`ffmpeg exited with ${code}`))
-        return
-      }
-      resolve(Buffer.concat(chunks))
-    })
-    process.stdin.on('error', reject)
-    process.stdin.end(input)
-  })
-}
-
 export async function decodeContactQrLink(image: Buffer): Promise<string | null> {
   try {
-    const rgba = await toRgba(image)
+    const rgba = await decodeQrRgba(image)
     const decoded = jsQR(
       new Uint8ClampedArray(rgba),
-      DECODE_SIZE,
-      DECODE_SIZE,
+      QR_DECODE_SIZE,
+      QR_DECODE_SIZE,
       { inversionAttempts: 'attemptBoth' },
     )
     const link = normalizeContactQrLink(decoded?.data)

@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import ffmpegPath from 'ffmpeg-static'
+import { embeddedFfmpegPath } from './embedded-ffmpeg.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const brand = resolve(root, 'public/brand')
@@ -39,7 +39,7 @@ function generate(source, target, width, height, markSize, background) {
         `[1:v]format=rgba,scale=${markSize}:${markSize}:force_original_aspect_ratio=decrease:flags=lanczos[mark]`,
         '[0:v][mark]overlay=(W-w)/2:(H-h)/2:format=auto',
       ].join(';')
-  const result = spawnSync(ffmpegPath, [
+  const result = spawnSync(embeddedFfmpegPath(), [
     '-hide_banner',
     '-loglevel', 'error',
     '-y',
@@ -50,7 +50,7 @@ function generate(source, target, width, height, markSize, background) {
     '-compression_level', '9',
     '-pred', 'mixed',
     output,
-  ], { windowsHide: true })
+  ], { windowsHide: true, env: {} })
   if (result.status !== 0) {
     throw new Error(`Failed to generate ${target}: ${result.stderr.toString().trim()}`)
   }

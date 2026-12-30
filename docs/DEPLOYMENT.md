@@ -550,7 +550,24 @@ curl --fail --silent --show-error \
 同时恢复 `BACKUP_FILE`，并按对象存储版本/删除标记恢复旧公开对象；验收前保留
 旧镜像、数据库备份和对象版本。
 
+### 委托图片上传与回收
+
+部署时确保应用根目录包含生产依赖及当前平台的 `@seydx/node-av-ffmpeg-lgpl` 二进制。构建期校验 Linux FFmpeg 8.1.3。二维码、制作单和图片处理共用管道解码器，不向子进程传递应用密钥。
+
+浏览器继续使用条件 PUT，OSS V4 签名包含由浏览器自动发送的精确 `Content-Length`。前端不手动设置此头，维持[现有 CORS 来源与请求头](../agent_docs/需求1-兽装工作室主页/requirements/MEDIA-PUBLICATION-POLICY.md#oss-cors)。发布前在获得授权的隔离测试桶验证正常上传、长度不符时未落对象、预检、摘要校验与禁止覆盖。旧签名在到期前仍按原规则生效。
+
+`cleanup-commission-uploads` 处理过期且未消费的委托上传，以及已退役且无委托引用的补录旧图。它与管理素材的 `cleanup-expired-uploads` 分开。生产先在冻结版本的部署目录执行只读盘点。
+
+```bash
+docker compose run --rm --no-deps app node ops/ops.mjs cleanup-commission-uploads --limit 200
+```
+
+可将该盘点命令配置在宿主机定时器中每小时运行一次，工作目录设为部署目录，禁止任务重叠。监控 `scanned`、`failed` 和退出码。仓库不自动启用定时删除。取得明确删除授权并核对备份、目标环境与盘点范围后，才可在同一命令追加 `--no-dry-run --confirm DELETE_EXPIRED_COMMISSION_UPLOADS`。执行时重新选择符合条件的记录，每批上限 1000。失败时退出码非零，排查后重新盘点并重试。执行后核验对象、引用及数据库完整性。
+
 ## 5.2 离线重置唯一管理员密码
+
+登录失败按可信来源计数，IPv4 按地址、IPv6 按 /64 分组。连续五次失败后该来源暂停登录 30 分钟，其他来源和已有会话不受影响。计数在单进程内保存，重启后清空，不再使用旧的账户全局锁。部署时核对可信代理链，避免把所有访客归入同一代理地址。监控 `LOGIN_SOURCE_BLOCKED` 和 429，密码派生并发上限为 2。
+
 
 停止 app 后，在仓库根目录执行下面的交互命令。新密码可包含 `@`、`!`、`$`
 等特殊字符，输入不会回显。重置会清除登录失败锁定并使既有 Session 失效：

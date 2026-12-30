@@ -8,7 +8,7 @@ export function preprocessImageForOss(content: Buffer): Promise<{
     height: number
   }
   binary: {
-    provider: 'ffmpeg-static'
+    provider: '@seydx/node-av-ffmpeg-lgpl'
     version: string
     sha256: string
     usedPathLookup: false
@@ -24,7 +24,7 @@ export function upscaleHeroImage(
   dimensions: { width: number, height: number }
   filter: string
   binary: {
-    provider: 'ffmpeg-static'
+    provider: '@seydx/node-av-ffmpeg-lgpl'
     version: string
     sha256: string
     usedPathLookup: false
@@ -40,7 +40,7 @@ export function upscaleImageToMinimum(
   dimensions: { width: number, height: number }
   filter: string
   binary: {
-    provider: 'ffmpeg-static'
+    provider: '@seydx/node-av-ffmpeg-lgpl'
     version: string
     sha256: string
     usedPathLookup: false
@@ -56,7 +56,7 @@ export function fitImageToSquare(
   dimensions: { width: number, height: number }
   filter: string
   binary: {
-    provider: 'ffmpeg-static'
+    provider: '@seydx/node-av-ffmpeg-lgpl'
     version: string
     sha256: string
     usedPathLookup: false
@@ -74,3 +74,7 @@ export function inspectImageDimensions(content: Buffer): Promise<{
   format: 'png' | 'jpeg' | 'webp'
   orientation: number
 }>
+
+export function embeddedFfmpegPath(): string
+export const QR_DECODE_SIZE: 512
+export function decodeQrRgba(content: Buffer): Promise<Buffer>

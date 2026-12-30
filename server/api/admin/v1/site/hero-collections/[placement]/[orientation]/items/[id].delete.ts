@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   adminHeroCollectionResponseSchema,
   mutateHeroCollectionRequestSchema,
@@ -14,7 +15,7 @@ import { clearHeroCollectionItemPreview } from '~~/server/utils/runner/hero-coll
 import { deleteHeroCollectionItem } from '~~/server/utils/service/hero-collection-management'
 import { asSafeApiError } from '~~/server/utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const scope = readHeroCollectionRoute(event)
   const id = readHeroCollectionItemId(event)
   const body = mutateHeroCollectionRequestSchema.safeParse(await readAdminJsonBody(event))

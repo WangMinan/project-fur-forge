@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '~~/shared/schemas/api'
 import { mutateHeroCollectionRequestSchema } from '~~/shared/schemas/home'
 import { publicationOperationResponseSchema } from '~~/shared/schemas/publication'
@@ -14,7 +15,7 @@ import {
 } from '~~/server/utils/runner/hero-collection-publication'
 import { asSafeApiError } from '~~/server/utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = mutateHeroCollectionRequestSchema.safeParse(await readAdminJsonBody(event))
   if (!id.success || !body.success) {

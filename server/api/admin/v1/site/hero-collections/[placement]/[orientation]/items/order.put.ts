@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   adminHeroCollectionResponseSchema,
   reorderHeroItemsRequestSchema,
@@ -9,7 +10,7 @@ import { readAdminJsonBody } from '~~/server/utils/route/request-body'
 import { reorderEnabledHeroCollectionItems } from '~~/server/utils/service/hero-collection-management'
 import { asSafeApiError } from '~~/server/utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const scope = readHeroCollectionRoute(event)
   const body = reorderHeroItemsRequestSchema.safeParse(await readAdminJsonBody(event))
   if (!body.success) {

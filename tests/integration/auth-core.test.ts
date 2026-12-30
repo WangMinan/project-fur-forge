@@ -20,6 +20,7 @@ import {
   initializeAdmin,
   LOGIN_FAILURE_LIMIT,
   LOGIN_LOCK_MS,
+  resetLoginFailuresForTesting,
 } from '../../server/utils/service/auth'
 import {
   initializeAdminCommand,
@@ -53,6 +54,7 @@ function config(file = databaseFile) {
 }
 
 beforeEach(async () => {
+  resetLoginFailuresForTesting()
   directory = mkdtempSync(resolve(tmpdir(), 'fur-forge-auth-core-'))
   databaseFile = resolve(directory, 'auth.db')
   await migrateDatabase(databaseFile)
@@ -92,12 +94,14 @@ describe('single administrator commands and lockout', () => {
         username: 'admin',
       })
       await expect(authenticateAdmin(database.sqlite, {
+        sourceDigest: 'test-network',
         username: 'admin',
         password: originalPassword,
       })).resolves.toMatchObject({
         id: first.id,
       })
       await expect(authenticateAdmin(database.sqlite, {
+        sourceDigest: 'test-network',
         username: 'admin',
         password: 'different@Admin!2026',
       })).resolves.toBeNull()
@@ -107,7 +111,7 @@ describe('single administrator commands and lockout', () => {
     }
   }, 20_000)
 
-  it('locks after five failures for thirty minutes', async () => {
+  it('limits only the failing source for thirty minutes', async () => {
     await initializeAdminCommand(config(), {
       username: 'admin',
       password: originalPassword,
@@ -118,6 +122,7 @@ describe('single administrator commands and lockout', () => {
     try {
       for (let attempt = 0; attempt < LOGIN_FAILURE_LIMIT; attempt += 1) {
         await expect(authenticateAdmin(database.sqlite, {
+          sourceDigest: 'test-network',
           username: 'admin',
           password: 'wrong admin password',
           now,
@@ -129,18 +134,26 @@ describe('single administrator commands and lockout', () => {
         FROM users
       `).get() as {
         failed_login_count: number
-        locked_until: number
+        locked_until: number | null
       }
       expect(row).toEqual({
-        failed_login_count: LOGIN_FAILURE_LIMIT,
-        locked_until: now + LOGIN_LOCK_MS,
+        failed_login_count: 0,
+        locked_until: null,
       })
       await expect(authenticateAdmin(database.sqlite, {
+        sourceDigest: 'test-network',
         username: 'admin',
         password: originalPassword,
         now: now + LOGIN_LOCK_MS - 1,
       })).resolves.toBeNull()
       await expect(authenticateAdmin(database.sqlite, {
+        username: 'admin',
+        password: originalPassword,
+        sourceDigest: 'other-network',
+        now: now + LOGIN_LOCK_MS - 1,
+      })).resolves.toMatchObject({ username: 'admin' })
+      await expect(authenticateAdmin(database.sqlite, {
+        sourceDigest: 'test-network',
         username: 'admin',
         password: originalPassword,
         now: now + LOGIN_LOCK_MS,
@@ -182,10 +195,12 @@ describe('single administrator commands and lockout', () => {
         version: 2,
       })
       await expect(authenticateAdmin(database.sqlite, {
+        sourceDigest: 'test-network',
         username: 'admin',
         password: originalPassword,
       })).resolves.toBeNull()
       await expect(authenticateAdmin(database.sqlite, {
+        sourceDigest: 'test-network',
         username: 'admin',
         password: 'replacement@Admin!2026',
       })).resolves.toMatchObject({

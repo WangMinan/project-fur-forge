@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../../shared/schemas/api'
 import {
   uploadSessionMutationRequestSchema,
@@ -10,7 +11,7 @@ import { readAdminJsonBody } from '../../../../../../utils/route/request-body'
 import { asApiError } from '../../../../../../utils/service-error'
 import { cancelUploadSession } from '../../../../../../utils/service/upload-session'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = uploadSessionMutationRequestSchema.safeParse(
     await readAdminJsonBody(event),

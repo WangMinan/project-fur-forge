@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   adminSiteContentResponseSchema,
   siteBusinessStatusKindSchema,
@@ -10,7 +11,7 @@ import { readAdminJsonBody } from '../../../../../../utils/route/request-body'
 import { updateSiteBusinessStatus } from '../../../../../../utils/service/site-content'
 import { asSafeApiError } from '../../../../../../utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const kind = siteBusinessStatusKindSchema.safeParse(
     getRouterParam(event, 'kind'),
   )

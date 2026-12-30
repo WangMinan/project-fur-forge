@@ -1,10 +1,11 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { updateContactContentRequestSchema } from '../../../../../../../shared/schemas/site-content'
 import { getDatabase } from '../../../../../../utils/database'
 import { resolveContactQrLink } from '../../../../../../utils/recipe/contact-qr-link'
 import { getAdminSiteContent } from '../../../../../../utils/service/site-content'
 import { defineSiteContentSectionHandler } from '../../../../../../utils/route/site-content-route'
 
-export default defineEventHandler(defineSiteContentSectionHandler({
+export default defineAdminHandler(defineSiteContentSectionHandler({
   requestSchema: updateContactContentRequestSchema,
   section: 'contact',
   toValues: async (payload) => {

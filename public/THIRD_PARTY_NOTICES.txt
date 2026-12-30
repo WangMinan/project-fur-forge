@@ -389,12 +389,6 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/aliyun/typescript#readme
 
-@derhuerst/http-basic@8.2.4
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/derhuerst/http-basic#readme
-
 @devframes/hub-ui-onboard@1.4.0
 License: MIT
 Source class: pnpm-prod
@@ -869,6 +863,18 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://rollupjs.org/
 
+@seydx/node-av-ffmpeg-lgpl@7.1.0
+License: LGPL-3.0-or-later
+Source class: pnpm-prod
+Usage: Platform-specific FFmpeg executable provider npm package; separate from the Linux release-image binary registry.
+Homepage: https://github.com/seydx/node-av#readme
+
+@seydx/node-av-ffmpeg-lgpl-linux-x64@7.1.0
+License: LGPL-3.0-or-later
+Source class: pnpm-prod
+Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
+Homepage: https://github.com/seydx/node-av#readme
+
 @sindresorhus/is@7.2.0
 License: MIT
 Source class: pnpm-prod
@@ -892,12 +898,6 @@ License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree
-
-@types/node@10.17.60
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
 
 @types/node@12.20.55
 License: MIT
@@ -1477,12 +1477,6 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/mesqueeb/case-anything#readme
 
-caseless@0.12.0
-License: Apache-2.0
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/mikeal/caseless#readme
-
 chokidar@5.0.0
 License: MIT
 Source class: pnpm-prod
@@ -1548,12 +1542,6 @@ License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/archiverjs/node-compress-commons
-
-concat-stream@2.0.0
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/maxogden/concat-stream#readme
 
 confbox@0.1.8
 License: MIT
@@ -1849,12 +1837,6 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/fb55/entities#readme
 
-env-paths@2.2.1
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/sindresorhus/env-paths#readme
-
 error-stack-parser-es@1.0.5
 License: MIT
 Source class: pnpm-prod
@@ -2052,12 +2034,6 @@ License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/unjs/fetchdts#readme
-
-ffmpeg-static@5.3.0
-License: GPL-3.0-or-later
-Source class: pnpm-prod
-Usage: Platform-specific FFmpeg executable provider npm package; separate from the Linux release-image binary registry.
-Homepage: https://github.com/eugeneware/ffmpeg-static#readme
 
 file-uri-to-path@1.0.0
 License: MIT
@@ -2268,12 +2244,6 @@ License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/jshttp/http-errors#readme
-
-http-response-object@3.0.2
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/ForbesLindesay/http-response-object#readme
 
 http-shutdown@1.2.2
 License: MIT
@@ -3121,12 +3091,6 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/nodeca/pako
 
-parse-cache-control@1.0.1
-License: BSD
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/roryf/parse-cache-control#readme
-
 parseurl@1.3.3
 License: MIT
 Source class: pnpm-prod
@@ -3277,12 +3241,6 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/calvinmetcalf/process-nextick-args
 
-progress@2.0.3
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/visionmedia/node-progress#readme
-
 pump@3.0.4
 License: MIT
 Source class: pnpm-prod
@@ -3332,12 +3290,6 @@ Usage: Installed production dependency in the generator environment snapshot; pl
 Homepage: https://github.com/unjs/rc9#readme
 
 readable-stream@2.3.8
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/nodejs/readable-stream
-
-readable-stream@3.6.2
 License: MIT
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
@@ -3739,12 +3691,6 @@ Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/nodejs/string_decoder
 
-string_decoder@1.3.0
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/nodejs/string_decoder
-
 string_decoder@1.4.0
 License: MIT
 Source class: pnpm-prod
@@ -3944,12 +3890,6 @@ License: (MIT OR CC0-1.0)
 Source class: pnpm-prod
 Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
 Homepage: https://github.com/sindresorhus/type-fest#readme
-
-typedarray@0.0.6
-License: MIT
-Source class: pnpm-prod
-Usage: Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.
-Homepage: https://github.com/substack/typedarray
 
 ufo@1.6.4
 License: MIT

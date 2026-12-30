@@ -1,3 +1,5 @@
+import { asApiError } from '~~/server/utils/service-error'
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   changePasswordRequestSchema,
   changePasswordResponseSchema,
@@ -11,7 +13,7 @@ import {
 import { getDatabase } from '../../../utils/database'
 import { readAdminJsonBody } from '../../../utils/route/request-body'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const parsed = changePasswordRequestSchema.safeParse(
     await readAdminJsonBody(event),
   )
@@ -29,7 +31,7 @@ export default defineEventHandler(async (event) => {
     expectedVersion: parsed.data.expectedVersion,
     currentPassword: parsed.data.payload.currentPassword,
     newPassword: parsed.data.payload.newPassword,
-  })
+  }).catch(asApiError)
 
   if (result.status === 'conflict') {
     throw createApiError(

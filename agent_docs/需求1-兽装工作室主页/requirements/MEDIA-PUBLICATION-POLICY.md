@@ -148,7 +148,7 @@ ESA 同账号私有 OSS 回源可读取该 Bucket 全部对象，ESA 侧不能�
 | 官网委托投递 | `https://ditedog.com` | `http://127.0.0.1:3000` |
 | 后台图片上传 | `https://admin.ditedog.com` | `http://localhost:3000` |
 
-只允许 `Content-Type`、`Content-MD5`、`x-oss-forbid-overwrite`、`x-oss-meta-sha256` 四个请求头。预检缓存时间为 0 秒。直传不携带登录 Cookie，仍需有效的条件签名。应用 API 继续校验来源、会话或上传令牌。
+条件 PUT 的 OSS V4 附加签名头包含 `content-length`，值等于会话申请的精确字节数。浏览器自动生成该头，前端不得手动添加。CORS 预检的自定义请求头只允许 `Content-Type`、`Content-MD5`、`x-oss-forbid-overwrite`、`x-oss-meta-sha256` 四个请求头。预检缓存时间为 0 秒。直传不携带登录 Cookie，仍需有效的条件签名。应用 API 继续校验来源、会话或上传令牌。
 
 网页衍生桶无直连 CORS 规则。公开图片由 ESA 同账号私有回源，后台预览由认证同源接口返回字节。两桶保持 private 和阻止公共访问。详见[变更与验证](../../需求3-站点业务简化与委托投递/implementation/notes/2026-12-20-OSS-CORS.md)。
 

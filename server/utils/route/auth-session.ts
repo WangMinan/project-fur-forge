@@ -140,7 +140,7 @@ export async function endAdminSession(event: H3Event) {
 export function adminSessionFor(event: H3Event) {
   const session = event.context.adminSession
   if (!session) {
-    throw new Error('Admin session middleware did not run.')
+    throw createApiError(401, 'UNAUTHORIZED', 'Authentication required.')
   }
   return session
 }

@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import {
   createWorkRequestSchema,
   managedWorkResponseSchema,
@@ -8,7 +9,7 @@ import { readAdminJsonBody } from '../../../../utils/route/request-body'
 import { asApiError } from '../../../../utils/service-error'
 import { createManagedWork } from '../../../../utils/service/work-management'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const body = createWorkRequestSchema.safeParse(await readAdminJsonBody(event))
   if (!body.success) {
     throw createApiError(

@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../shared/schemas/api'
 import {
   publicationActionResponseSchema,
@@ -11,7 +12,7 @@ import { readAdminJsonBody } from '../../../../../utils/route/request-body'
 import { asApiError } from '../../../../../utils/service-error'
 import { publishWork } from '../../../../../utils/runner/work-publication'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = publicationMutationRequestSchema.safeParse(
     await readAdminJsonBody(event),

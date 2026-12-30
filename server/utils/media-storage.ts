@@ -5,6 +5,7 @@ import type { RuntimeConfig } from './runtime-config'
 import { getRuntimeConfig } from './runtime-config'
 
 export interface ConditionalPutInput {
+  byteSize: number
   contentMd5: string
   contentType: 'image/jpeg' | 'image/png' | 'image/webp'
   expiresAt: number
@@ -110,6 +111,7 @@ interface OssClient {
     expires: number,
     options: { headers?: Record<string, string> },
     objectKey: string,
+    additionalHeaders?: string[],
   ): Promise<string>
 }
 
@@ -225,8 +227,10 @@ export class AliOssMediaStorage implements MediaStorage {
     const url = await (await this.uploadClient).signatureUrlV4(
       'PUT',
       expiresSeconds,
-      { headers },
+      // Sign the browser-generated length, never ask JS to set this forbidden header.
+      { headers: { ...headers, 'Content-Length': String(input.byteSize) } },
       input.objectKey,
+      ['content-length'],
     )
 
     return {

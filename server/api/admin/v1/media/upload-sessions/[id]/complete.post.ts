@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../../shared/schemas/api'
 import {
   completeUploadSessionRequestSchema,
@@ -10,7 +11,7 @@ import { getMediaStorage } from '../../../../../../utils/media-storage'
 import { readAdminJsonBody } from '../../../../../../utils/route/request-body'
 import { asApiError } from '../../../../../../utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = completeUploadSessionRequestSchema.safeParse(
     await readAdminJsonBody(event),

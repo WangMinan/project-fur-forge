@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
 import { createApiError } from '../api-error'
 import {
+  clientNetworkDigest,
   resolveTrustedClientAddress,
   subjectDigest,
 } from './client-address'
@@ -31,16 +32,14 @@ export function createSubjectLimiter(limit: number, windowMs: number) {
   const buckets = new Map<string, Bucket>()
 
   return (subject: string, now = Date.now()) => {
-    // 顺带清理过期桶，避免长期累积。
-    if (buckets.size > MAX_BUCKETS_PER_TIER) {
-      for (const [key, bucket] of buckets) {
-        if (now >= bucket.resetAt) {
-          buckets.delete(key)
-        }
-      }
-    }
     const existing = buckets.get(subject)
     if (!existing || now >= existing.resetAt) {
+      // Fixed windows expire in insertion order. Replace at most one slot,
+      // even under sustained churn, without denying all new sources.
+      if (existing) buckets.delete(subject)
+      if (buckets.size >= MAX_BUCKETS_PER_TIER) {
+        buckets.delete(buckets.keys().next().value!)
+      }
       buckets.set(subject, { count: 1, resetAt: now + windowMs })
       return 0
     }
@@ -90,7 +89,7 @@ export function resetRequestRateLimits() {
 
 export function trustedClientDigest(event: H3Event) {
   const config = getRuntimeConfig() as { trustedProxyCidrs?: string }
-  return subjectDigest(resolveTrustedClientAddress(
+  return clientNetworkDigest(resolveTrustedClientAddress(
     getRequestIP(event) ?? '',
     getHeader(event, 'x-forwarded-for'),
     config.trustedProxyCidrs,

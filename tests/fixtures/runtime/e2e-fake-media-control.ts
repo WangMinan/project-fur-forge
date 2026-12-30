@@ -16,6 +16,7 @@ import {
   HOME_ENTRY_USAGES,
   SITE_HERO_USAGES,
 } from '../../../server/utils/recipe/site-display-recipe'
+import { resetLoginFailuresForTesting } from '../../../server/utils/service/auth'
 import { resetRequestRateLimits } from '../../../server/utils/route/request-rate-limit'
 import {
   createSyntheticSourcePng,
@@ -154,6 +155,7 @@ export default defineEventHandler(async (event) => {
 
   if (body?.action === 'resetRateLimits') {
     resetRequestRateLimits()
+    resetLoginFailuresForTesting()
     return { data: { ok: true } }
   }
 

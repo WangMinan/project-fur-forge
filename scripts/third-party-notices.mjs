@@ -70,7 +70,7 @@ function npmNotices(licenseReport, readAsset) {
           copyright: [],
           noticeText,
           source: 'pnpm-prod',
-          usage: name === 'ffmpeg-static'
+          usage: name === '@seydx/node-av-ffmpeg-lgpl'
             ? 'Platform-specific FFmpeg executable provider npm package; separate from the Linux release-image binary registry.'
             : 'Installed production dependency in the generator environment snapshot; platform-selected optional packages are not a target Linux runtime claim.',
           artifactSha256: null,
@@ -159,7 +159,7 @@ export function buildThirdPartyNoticeSummary(notices) {
       (licenseCounts.get(notice.license) ?? 0) + 1,
     )
   }
-  const ffmpegPackage = packages.find(notice => notice.name === 'ffmpeg-static')
+  const ffmpegPackage = packages.find(notice => notice.name === '@seydx/node-av-ffmpeg-lgpl')
   return {
     generatorScope: 'installed-production-snapshot',
     packageCount: packages.length,

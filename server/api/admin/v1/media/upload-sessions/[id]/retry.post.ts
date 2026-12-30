@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { resourceIdSchema } from '../../../../../../../shared/schemas/api'
 import {
   retryUploadSessionResponseSchema,
@@ -12,7 +13,7 @@ import { getRuntimeConfig } from '../../../../../../utils/runtime-config'
 import { asApiError } from '../../../../../../utils/service-error'
 import { retryUploadSession } from '../../../../../../utils/service/upload-session'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const id = resourceIdSchema.safeParse(getRouterParam(event, 'id'))
   const body = uploadSessionMutationRequestSchema.safeParse(
     await readAdminJsonBody(event),

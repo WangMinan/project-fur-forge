@@ -1,3 +1,4 @@
+import { defineAdminHandler } from '~~/server/utils/route/admin-handler'
 import { getDatabase } from '~~/server/utils/database'
 import { getMediaStorage } from '~~/server/utils/media-storage'
 import {
@@ -7,7 +8,7 @@ import {
 import { getHeroCollectionItemPreviewContent } from '~~/server/utils/runner/hero-collection-publication'
 import { asSafeApiError } from '~~/server/utils/service-error'
 
-export default defineEventHandler(async (event) => {
+export default defineAdminHandler(async (event) => {
   const scope = readHeroCollectionRoute(event)
   const id = readHeroCollectionItemId(event)
   try {
